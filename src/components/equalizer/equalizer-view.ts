@@ -97,7 +97,7 @@ export class EqualizerView {
     for (const [path, color] of [
       [dots, '--border'],
       [bars, '--fg'],
-      [marks, '--lamp'],
+      [marks, '--accent'],
     ] as const) {
       context.fillStyle = colors.getPropertyValue(color)
       context.fill(path)

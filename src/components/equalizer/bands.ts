@@ -23,6 +23,10 @@ export function bandEdges(count: number): number[] {
   return Array.from({ length: count + 1 }, (_, i) => LOWEST_HERTZ * ratio ** (i / count))
 }
 
+/** Where a frequency stands in the picture: 0 is the left edge, 1 the right one. */
+export const placeOf = (hertz: number) =>
+  Math.log(hertz / LOWEST_HERTZ) / Math.log(HIGHEST_HERTZ / LOWEST_HERTZ)
+
 /** Loudest point between two frequencies, in dBFS. Reads between the entries where a band is narrower than one. */
 export function loudness(spectrum: Float32Array, hertz: number, from: number, to: number): number {
   const at = (frequency: number) => {

@@ -1,24 +1,24 @@
-/** Middle of each band. Every band covers about one and a half octaves. */
-export const BANDS = [60, 170, 500, 1500, 4500, 13_000] as const
+/** Middle of each band, in equal musical steps from the lowest to the highest that music needs. */
+export const BANDS = [55, 100, 180, 330, 600, 1100, 2000, 3600, 6500, 12_000] as const
 
 /** The most a band can be raised or lowered, in dB. */
 export const TONE_RANGE_DB = 12
 
 /** Wide enough for neighbours to meet without a gap. */
-export const BAND_Q = 0.9
+export const BAND_Q = 1.6
 
 /** How much each band is raised or lowered, in dB; one entry for each of `BANDS`. */
 export type Tone = readonly number[]
 
 /** The order is the order on screen. */
 export const TONE_PRESETS = {
-  flat: [0, 0, 0, 0, 0, 0],
-  warm: [3, 3, 1, 0, -2, -3],
-  bass: [6, 4, 0, 0, 0, 0],
-  voice: [-4, -1, 2, 4, 2, 0],
-  bright: [-1, 0, 0, 1, 3, 5],
-  crackle: [0, 0, 0, 0, -3, -9],
-  low: [6, 2, 0, 0, 2, 4],
+  flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  warm: [3, 3, 3, 2, 1, 0, -1, -2, -2, -3],
+  bass: [5, 5, 3, 1, 0, 0, 0, 0, 0, 0],
+  voice: [-4, -3, -1, 0, 2, 3, 4, 3, 1, 0],
+  bright: [0, 0, 0, 0, 0, 1, 2, 3, 4, 5],
+  crackle: [0, 0, 0, 0, 0, 0, 0, -2, -5, -8],
+  low: [5, 4, 2, 1, 0, 0, 0, 1, 2, 4],
 } satisfies Record<string, Tone>
 
 export type TonePreset = keyof typeof TONE_PRESETS

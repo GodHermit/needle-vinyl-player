@@ -222,39 +222,45 @@ describe('outputs', () => {
 })
 
 describe('sound', () => {
-  const presets = () => within(screen.getByRole('radiogroup', { name: 'Sound:' }))
+  const preset = () => screen.getByRole('combobox', { name: 'Sound:' })
+  const open = async () => {
+    act(() => preset().focus())
+    await userEvent.keyboard('{Enter}')
+  }
 
-  it('changes with one click on a preset', async () => {
+  it('changes with a preset', async () => {
     render(<App />)
-    expect(presets().getByRole('radio', { name: 'Flat' })).toBeChecked()
-    expect(presets().getByRole('radio', { name: 'Custom' })).toBeDisabled()
-    await userEvent.click(presets().getByRole('radio', { name: 'Warm' }))
+    expect(preset()).toHaveTextContent('Flat')
+    await open()
+    expect(screen.getByRole('option', { name: 'Custom' })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(screen.getByRole('option', { name: 'Warm' }))
     expect(player.setTone).toHaveBeenCalledWith(TONE_PRESETS.warm)
   })
 
   it('is adjusted band by band, starting from the preset, and reset', async () => {
     change({ tone: TONE_PRESETS.warm })
     render(<App />)
-    expect(screen.queryByRole('slider', { name: '60 Hz' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider', { name: '12 kHz' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Adjust' }))
-    const treble = screen.getByRole('slider', { name: '13 kHz' })
+    const treble = screen.getByRole('slider', { name: '12 kHz' })
     expect(treble).toHaveAttribute('aria-valuetext', '−3 dB')
     act(() => treble.focus())
     await userEvent.keyboard('{ArrowUp}')
-    expect(player.setTone).toHaveBeenLastCalledWith([3, 3, 1, 0, -2, -2])
+    expect(player.setTone).toHaveBeenLastCalledWith(TONE_PRESETS.warm.with(9, -2))
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(player.setTone).toHaveBeenLastCalledWith(FLAT)
-    change({ tone: FLAT })
-    expect(screen.getByRole('button', { name: 'Reset' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }))
+    expect(screen.queryByRole('slider', { name: '12 kHz' })).not.toBeInTheDocument()
   })
 
   it('offers what was made by hand next to the presets', async () => {
-    const own = [1, 2, 3, 0, 0, 0]
+    const own = FLAT.with(0, 1)
     change({ tone: own, customTone: own })
     render(<App />)
-    expect(presets().getByRole('radio', { name: 'Custom' })).toBeChecked()
+    expect(preset()).toHaveTextContent('Custom')
     change({ tone: FLAT })
-    await userEvent.click(presets().getByRole('radio', { name: 'Custom' }))
+    await open()
+    await userEvent.click(screen.getByRole('option', { name: 'Custom' }))
     expect(player.setTone).toHaveBeenCalledWith(own)
   })
 })
@@ -293,7 +299,7 @@ describe('name and icon of an output', () => {
   it('lets Shift+Tab pass through the outputs', async () => {
     change({ outputs: READY.outputs.map((output) => ({ ...output, connected: true })), outputId: 'airpods' })
     render(<App />)
-    act(() => screen.getByRole('button', { name: 'About Sound' }).focus())
+    act(() => screen.getByRole('button', { name: 'Show details' }).focus())
     const visited: (string | null)[] = []
     for (let i = 0; i < 5; i++) {
       await userEvent.tab({ shift: true })

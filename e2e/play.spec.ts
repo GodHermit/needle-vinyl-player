@@ -7,7 +7,8 @@ async function start(page: Page) {
   await page.goto('./')
   const allow = page.getByRole('button', { name: 'Allow audio input' })
   await expect(allow.or(page.getByRole('button', { name: 'Play', exact: true }))).toBeVisible()
-  if (await allow.isVisible()) await allow.click()
+  // It goes away by itself when Chrome has already granted access.
+  if (await allow.isVisible()) await allow.click({ timeout: 2000 }).catch(() => {})
 
   // Chrome's fake inputs are not turntables, so none may be preselected.
   await expect(page.getByText(/^No turntable found/)).toBeVisible()
@@ -17,6 +18,13 @@ async function start(page: Page) {
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByText('Playing.')).toBeVisible()
+}
+
+async function chooseSound(page: Page, name: string) {
+  const sound = page.getByRole('combobox', { name: 'Sound:' })
+  await sound.click()
+  await page.getByRole('option', { name }).click()
+  await expect(sound).toHaveText(name)
 }
 
 test('plays the input, shows its levels and stops', async ({ page }) => {
@@ -64,12 +72,11 @@ test('plays the input, shows its levels and stops', async ({ page }) => {
   await expect(figure('level')).toHaveText(/^-6\.\d dB \/ -12\.\d dB$/)
   await expect(figure('time')).toHaveText('00:05', { timeout: 10_000 })
 
-  // Another output and another sound with one click each, and a longer buffer, all while playing.
+  // Another output and another sound, and a longer buffer, all while playing.
   const output = page.getByRole('radiogroup', { name: 'Play through:' }).getByRole('radio').last()
   await output.click()
   await expect(output).toBeChecked()
-  await page.getByRole('radio', { name: 'More bass' }).click()
-  await expect(page.getByRole('radio', { name: 'More bass' })).toBeChecked()
+  await chooseSound(page, 'More bass')
   await page.getByRole('combobox', { name: 'Buffer:' }).click()
   await page.getByRole('option', { name: 'Long' }).click()
   await expect(figure('fill')).toHaveText(/^1[45]\d\d ms$/, { timeout: 10_000 })
@@ -121,12 +128,44 @@ test('changes the sound with a preset, and leaves every sample alone when flat',
     } as typeof AudioNode.prototype.connect
   })
   const compare = () => page.evaluate(() => (window as unknown as { compare: () => Promise<object> }).compare())
-  const choose = (name: string) => page.getByRole('radio', { name }).click()
 
   await start(page)
   await expect.poll(compare).toEqual({ sound: true, same: true })
-  await choose('More bass')
+  await chooseSound(page, 'More bass')
   await expect.poll(compare).toEqual({ sound: true, same: false })
-  await choose('Flat')
+  await chooseSound(page, 'Flat')
   await expect.poll(compare).toEqual({ sound: true, same: true })
+})
+
+test('draws the sound as a line that follows its handles', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Adjust' }).click()
+  const handle = page.getByRole('slider', { name: '55 Hz' })
+  const { x, y, width, height } = (await handle.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width / 2, y + height / 2 - 30, { steps: 5 })
+
+  // Up is louder, and the line does not lag behind.
+  await expect(handle).toHaveAttribute('aria-valuetext', /^\+[4-7] dB$/)
+  const distances = await page.evaluate(() => {
+    const line = document.querySelector<SVGPathElement>('[role=group] path:last-of-type')!
+    const toScreen = line.getScreenCTM()!
+    const length = line.getTotalLength()
+    const points = Array.from({ length: 2000 }, (_, i) =>
+      line.getPointAtLength((length * i) / 1999).matrixTransform(toScreen),
+    )
+    return [...document.querySelectorAll('[role=group] [role=slider]')].map((element) => {
+      const box = element.getBoundingClientRect()
+      const [centreX, centreY] = [box.x + box.width / 2, box.y + box.height / 2]
+      return Math.min(...points.map((point) => Math.hypot(point.x - centreX, point.y - centreY)))
+    })
+  })
+  expect(distances).toHaveLength(10)
+  expect(Math.max(...distances)).toBeLessThan(1)
+  await page.mouse.up()
+
+  await expect(page.getByRole('combobox', { name: 'Sound:' })).toHaveText('Custom')
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(handle).toHaveAttribute('aria-valuetext', '0 dB')
 })

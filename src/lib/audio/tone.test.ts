@@ -13,25 +13,25 @@ describe('tone', () => {
     BANDS.forEach((band, i) => {
       const tone = FLAT.with(i, 6)
       expect(toneResponse(tone, band, RATE)).toBeCloseTo(6)
-      expect(toneResponse(tone, band > 1000 ? 60 : 13_000, RATE)).toBeLessThan(0.5)
+      expect(toneResponse(tone, band > 1000 ? 55 : 12_000, RATE)).toBeLessThan(0.5)
     })
   })
 
   it('knows that neighbouring bands add up', () => {
-    expect(highestBoost([6, 6, 0, 0, 0, 0], RATE)).toBeGreaterThan(7)
-    expect(highestBoost([-6, -6, -6, 0, 0, 0], RATE)).toBeCloseTo(0)
+    expect(highestBoost(FLAT.with(0, 6).with(1, 6), RATE)).toBeGreaterThan(7)
+    expect(highestBoost(FLAT.with(0, -6).with(1, -6), RATE)).toBeCloseTo(0)
   })
 
   it('ignores bands the sample rate cannot carry', () => {
-    expect(highestBoost([0, 0, 0, 0, 0, 12], 16_000)).toBe(0)
+    expect(highestBoost(FLAT.with(9, 12), 16_000)).toBe(0)
   })
 
   it('recognises every preset', () => {
     for (const [name, tone] of Object.entries(TONE_PRESETS)) expect(presetOf([...tone])).toBe(name)
-    expect(presetOf([1, 0, 0, 0, 0, 0])).toBeNull()
+    expect(presetOf(FLAT.with(0, 1))).toBeNull()
   })
 
-  it.each([[null], ['flat'], [[1, 2]], [[0, 0, 0, 0, 0, 13]], [[0, 0, 0, 0, 0, null]]])('rejects %j', (saved) => {
+  it.each([[null], ['flat'], [[1, 2]], [FLAT.with(5, 13)], [[...FLAT.slice(1), null]]])('rejects %j', (saved) => {
     expect(parseTone(saved)).toBeNull()
   })
 })

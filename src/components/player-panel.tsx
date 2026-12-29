@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { PlayIcon, SquareIcon } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { displayName } from '../lib/audio/devices'
@@ -8,6 +9,7 @@ import { useLooks, withNames } from '../state/looks'
 import { Equalizer } from './equalizer'
 import { inputNotices, statusMessage } from './messages'
 import { Notices } from './notices'
+import { Sound, SoundCurve } from './sound'
 import { Button, Field, InfoTip, SimpleSelect, Slider } from './ui'
 
 function Turntable() {
@@ -43,20 +45,20 @@ function Turntable() {
 }
 
 /**
- * What is going on and what to do next, in one sentence. Large and in place of the equalizer while
- * nothing plays; small and out of its way while something does.
+ * What is going on and what to do next, in one sentence. Large and in place of the live bars while
+ * these have nothing to show; small and below them otherwise.
  */
-function StatusMessage() {
+function StatusMessage({ small }: { small: boolean }) {
   const looks = useLooks()
   const message = usePlayer((s) => statusMessage({ ...s, outputs: withNames(s.outputs, looks) }))
-  const playing = usePlayer((s) => isPlaying(s.status))
   return (
     <p
       role="status"
       className={cn(
-        playing
-          ? 'text-center text-sm font-medium sm:col-start-2 sm:row-start-1 sm:self-end sm:pb-2.5 sm:text-right'
-          : 'z-10 col-start-1 row-start-2 max-w-2xl place-self-center bg-bg px-5 py-2 text-center text-xl font-light text-balance sm:col-end-3 sm:text-2xl',
+        'text-center text-balance',
+        small
+          ? 'col-start-1 row-start-4 text-sm font-medium sm:col-end-3 sm:row-start-3'
+          : 'z-10 col-start-1 row-start-3 max-w-2xl place-self-center bg-bg px-5 py-2 text-xl font-light sm:col-end-3 sm:row-start-2 sm:text-2xl',
       )}
     >
       {message}
@@ -109,8 +111,11 @@ function Volume() {
   )
 }
 
-/** The player: what comes in, what it sounds like right now, and the two controls that matter. */
+/** The player: what comes in, what it sounds like right now, and the controls that matter. */
 export function PlayerPanel({ className }: { className?: string }) {
+  const [adjusting, setAdjusting] = useState(false)
+  const playing = usePlayer((s) => isPlaying(s.status))
+  const picture = 'col-start-1 row-start-3 h-56 sm:col-end-3 sm:row-start-2 sm:h-64'
   return (
     <section
       aria-label="Player"
@@ -120,9 +125,13 @@ export function PlayerPanel({ className }: { className?: string }) {
       )}
     >
       <Turntable />
-      <Equalizer className="col-start-1 row-start-2 h-40 sm:col-end-3 sm:h-52" />
-      <StatusMessage />
-      <div className="flex flex-col gap-5 sm:col-span-2 sm:row-start-3 sm:flex-row sm:items-center sm:gap-8">
+      <Sound adjusting={adjusting} onAdjustingChange={setAdjusting} className="row-start-2 sm:col-start-2 sm:row-start-1" />
+      <Equalizer className={cn(picture, 'transition-opacity', adjusting && 'opacity-25')} />
+      {adjusting && <SoundCurve className={cn(picture, 'z-10')} />}
+      {/* Keeps the place of the small message, so that nothing moves when the music starts. */}
+      <div aria-hidden className="col-start-1 row-start-4 h-5 sm:row-start-3" />
+      <StatusMessage small={playing || adjusting} />
+      <div className="row-start-5 flex flex-col gap-5 sm:col-span-2 sm:row-start-4 sm:flex-row sm:items-center sm:gap-8">
         <PlayButton />
         <Volume />
       </div>

@@ -9,7 +9,7 @@ import { player } from '../state'
 const CONTROLS =
   'a, button, input, select, textarea, [contenteditable], [role=listbox], [role=dialog]'
 
-/** Pressing the output or preset in use again does nothing, and a click leaves the focus there. */
+/** Pressing the output in use again does nothing, and a click leaves the focus there. */
 const CHOSEN = 'main [role=radio][aria-checked=true]'
 
 /** Space plays and stops, unless a control has the focus. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Bar, Reference, bandEdges, loudness } from './bands'
+import { Bar, Reference, bandEdges, loudness, placeOf } from './bands'
 
 const HERTZ = 48000 / 4096
 const silence = () => new Float32Array(2048).fill(Number.NEGATIVE_INFINITY)
@@ -31,6 +31,12 @@ describe('bands', () => {
     expect(places).toEqual([...places].sort((a, b) => a - b))
     expect(places[0]).toBeLessThan(10)
     expect(places[4]).toBeGreaterThan(60)
+  })
+
+  it('stand where a fader for their frequency is put', () => {
+    for (const frequency of [170, 1500, 13_000]) {
+      expect(Math.abs(loudestBand(tone(frequency)) + 0.5 - placeOf(frequency) * 68)).toBeLessThan(1)
+    }
   })
 
   it('miss no tone, however wide the bands are', () => {

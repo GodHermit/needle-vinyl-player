@@ -1,47 +1,56 @@
 import { Slider as SliderPrimitive } from 'radix-ui'
+import { cn } from '../../lib/cn'
 
 export interface FaderProps {
+  /** For screen readers, which say it together with `text`. */
   label: string
-  /** The value in words, for the screen and for screen readers. */
   text: string
   value: number
   /** Goes from -range to range. */
   range: number
   onValueChange: (value: number) => void
+  className?: string
 }
 
-/** Upright slider with its zero in the middle; the black bar grows from there, up or down. */
-export function Fader({ label, text, value, range, onValueChange }: FaderProps) {
-  const height = (Math.abs(value) / range) * 50
+/** Upright slider without a track: a point to drag. It tells its value once it is moved or touched. */
+export function Fader({ label, text, value, range, onValueChange, className }: FaderProps) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-sm leading-5">
-      <span aria-hidden className="font-medium whitespace-nowrap tabular-nums">
-        {text}
-      </span>
-      <SliderPrimitive.Root
-        orientation="vertical"
-        min={-range}
-        max={range}
-        value={[value]}
-        onValueChange={([next]) => onValueChange(next)}
-        className="relative flex h-40 w-10 cursor-pointer touch-none justify-center select-none"
+    <SliderPrimitive.Root
+      orientation="vertical"
+      // The centre of the handle is the value.
+      thumbAlignment="center"
+      min={-range}
+      max={range}
+      value={[value]}
+      onValueChange={([next]) => onValueChange(next)}
+      className={cn(
+        'group/fader flex cursor-grab touch-none justify-center select-none active:cursor-grabbing',
+        className,
+      )}
+    >
+      <SliderPrimitive.Thumb
+        aria-label={label}
+        aria-valuetext={text}
+        className={cn(
+          'relative block size-4 rounded-full border-3 bg-bg shadow-cell transition-[scale,background-color,border-color] outline-none group-hover/fader:scale-125 group-hover/fader:border-accent focus-visible:scale-125 focus-visible:border-accent focus-visible:bg-accent group-active/fader:bg-accent motion-reduce:transition-none sm:size-5',
+          value === 0 ? 'border-muted' : 'border-accent',
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute rounded-sm bg-bg/80 px-1 text-xs leading-4 font-semibold whitespace-nowrap text-accent tabular-nums sm:text-sm sm:leading-4',
+          value === 0 && 'opacity-0 group-hover/fader:opacity-100 group-has-focus-visible/fader:opacity-100 group-active/fader:opacity-100',
+        )}
+        // On the outer side of the handle, where the line does not pass.
+        style={
+          value < 0
+            ? { top: `calc(${50 - (value / range) * 50}% + 0.75rem)` }
+            : { bottom: `calc(${50 + (value / range) * 50}% + 0.75rem)` }
+        }
       >
-        <SliderPrimitive.Track className="relative h-full w-2 rounded-full bg-surface-2">
-          <span
-            className="absolute inset-x-0 rounded-full bg-primary"
-            style={value > 0 ? { bottom: '50%', height: `${height}%` } : { top: '50%', height: `${height}%` }}
-          />
-          <span className="absolute top-1/2 -left-1.5 h-0.5 w-5 -translate-y-1/2 bg-border-strong" />
-        </SliderPrimitive.Track>
-        <SliderPrimitive.Thumb
-          aria-label={label}
-          aria-valuetext={text}
-          className="block size-5 cursor-grab rounded-full border-2 border-bg bg-primary shadow-cell transition-transform outline-none hover:scale-110 focus-visible:scale-125 active:cursor-grabbing"
-        />
-      </SliderPrimitive.Root>
-      <span aria-hidden className="whitespace-nowrap text-muted">
-        {label}
+        {text.replace(' dB', '')}
       </span>
-    </div>
+    </SliderPrimitive.Root>
   )
 }

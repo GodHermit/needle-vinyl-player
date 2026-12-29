@@ -273,7 +273,7 @@ describe('choosing devices', () => {
   it('changes the tone at once, keeps it for the next Play, and remembers what was made by hand', async () => {
     const world = await playing()
     expect(world.last.options.tone).toBe(FLAT)
-    const own = [1, 2, 3, 0, 0, 0]
+    const own = FLAT.with(0, 1)
     world.player.setTone(own)
     expect(world.last.tone).toBe(own)
     world.player.setTone(TONE_PRESETS.warm)

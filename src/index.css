@@ -19,7 +19,7 @@
   --link: #000000;
   --shadow-cell: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
   --shadow-menu: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-  --lamp: #fcc419; /* warm light: the peak marks of the equalizer */
+  --accent: #0d6efd; /* bs blue: the peak marks of the equalizer and the line of the sound */
   color-scheme: light;
 }
 
@@ -39,6 +39,7 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-fg: var(--primary-fg);
   --color-link: var(--link);
+  --color-accent: var(--accent);
 
   /* Reference uses Bootstrap --bs-border-width: 2px; bare `border*` utilities follow this. */
   --default-border-width: 2px;

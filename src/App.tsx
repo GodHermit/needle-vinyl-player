@@ -1,5 +1,6 @@
 import { BasicMode } from './components/basic-mode'
 import { Details } from './components/details'
+import { HowItWorks } from './components/how-it-works'
 import { Outputs } from './components/outputs'
 import { PageFooter } from './components/page-footer'
 import { PageHeader } from './components/page-header'
@@ -25,6 +26,7 @@ export default function App() {
         </p>
         <Outputs className="mt-6" />
         <Details className="mt-8" />
+        <HowItWorks className="mt-12" />
       </main>
       <PageFooter />
       <UpdateNotice />

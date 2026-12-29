@@ -3,7 +3,13 @@ import { cn } from '../lib/cn'
 
 export type PageHeaderProps = ComponentProps<'header'>
 
-/** Page title ("display-1") and the lead paragraph, centred like the reference site. */
+const STEPS = [
+  { title: 'Plug in', text: 'Connect the turntable by USB and allow audio input.' },
+  { title: 'Choose an output', text: 'Pick the headphones or speakers to listen on.' },
+  { title: 'Press Play', text: 'The sound comes slightly late, to smooth out small gaps.' },
+]
+
+/** Page title ("display-1"), the lead and what the app does, centred like the reference site. */
 export function PageHeader({ className, ...props }: PageHeaderProps) {
   return (
     <header className={cn('text-center', className)} {...props}>
@@ -11,6 +17,25 @@ export function PageHeader({ className, ...props }: PageHeaderProps) {
         Needle
       </h1>
       <p className="mt-0 mb-4 text-xl font-light">Listen to your turntable through any output.</p>
+      <div className="text-balance text-muted">
+        <p className="mx-auto mt-0 mb-6 max-w-2xl">
+          A computer does not play a USB turntable by itself. Needle does: it passes the music on to the headphones or
+          speakers you choose, wired or Bluetooth.
+        </p>
+        <ol className="mx-auto mt-0 mb-6 grid max-w-3xl gap-x-8 gap-y-4 sm:grid-cols-3">
+          {STEPS.map(({ title, text }, i) => (
+            <li key={title}>
+              <h2 className="m-0 text-base font-semibold text-fg">
+                {i + 1}. {title}
+              </h2>
+              <p className="m-0 text-sm">{text}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="m-0 text-sm">
+          Everything happens in your browser. Nothing is recorded or sent over the internet.
+        </p>
+      </div>
     </header>
   )
 }

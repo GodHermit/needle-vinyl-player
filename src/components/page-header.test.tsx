@@ -12,6 +12,18 @@ describe('PageHeader', () => {
     expect(screen.getByText('Listen to your turntable through any output.')).toBeInTheDocument()
   })
 
+  it('explains what the app does and how to use it', () => {
+    render(<PageHeader />)
+    expect(screen.getByText(/^A computer does not play a USB turntable by itself/)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getAllByRole('heading', { level: 2 }).map((step) => step.textContent)).toEqual([
+      '1. Plug in',
+      '2. Choose an output',
+      '3. Press Play',
+    ])
+    expect(screen.getByText(/Nothing is recorded or sent over the internet/)).toBeInTheDocument()
+  })
+
   it('merges className onto the header', () => {
     render(<PageHeader className="pb-6" />)
     expect(screen.getByRole('banner')).toHaveClass('text-center', 'pb-6')

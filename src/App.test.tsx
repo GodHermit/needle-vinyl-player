@@ -417,6 +417,8 @@ describe('equalizer', () => {
   it('rests while nothing plays', () => {
     const animation = frames()
     render(<App />)
+    // Each topic of "How it works" asks for a single frame when it appears; an animation would ask again.
+    animation.run(0)
     expect(animation.waiting).toBe(0)
     change(PLAYING)
     expect(animation.waiting).toBe(1)

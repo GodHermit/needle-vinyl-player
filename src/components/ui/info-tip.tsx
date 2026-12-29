@@ -37,8 +37,6 @@ export interface InfoTipProps {
   align?: 'start' | 'center' | 'end'
   /** Styles the trigger button. */
   className?: string
-  /** Styles the popover panel (e.g. a wider `w-96` for long explanations). */
-  contentClassName?: string
 }
 
 /**
@@ -52,7 +50,6 @@ export function InfoTip({
   side = 'top',
   align = 'center',
   className,
-  contentClassName,
 }: InfoTipProps) {
   const [open, setOpen] = useState(false)
   /** Opened by click/keyboard (stays open) rather than by hover. */
@@ -108,6 +105,8 @@ export function InfoTip({
         className={cn(
           'inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full align-middle text-muted opacity-60 transition-[color,opacity] hover:text-fg hover:opacity-100 focus-visible:text-fg focus-visible:opacity-100 data-[state=open]:text-fg data-[state=open]:opacity-100 [&_svg]:size-3.5',
           focusRing,
+          // It has no border of its own that could turn black.
+          'focus-visible:shadow-[0_0_0_2px_var(--fg-emphasis)]',
           className,
         )}
       >
@@ -123,10 +122,7 @@ export function InfoTip({
         onOpenAutoFocus={(event) => {
           if (!pinned) event.preventDefault()
         }}
-        className={cn(
-          'w-72 text-left text-sm leading-5 font-normal [&_dd]:text-muted [&_dd+dt]:mt-2 [&_dt]:font-semibold [&_p+dl]:mt-2 [&_p+p]:mt-2',
-          contentClassName,
-        )}
+        className="w-72 text-left text-sm leading-5 font-normal [&_dd]:text-muted [&_dd+dt]:mt-2 [&_dl+p]:mt-2 [&_dt]:font-semibold [&_p+dl]:mt-2 [&_p+p]:mt-2"
       >
         {children}
       </PopoverContent>

@@ -17,7 +17,6 @@
   --primary-hover: #212529;
   --primary-fg: #ffffff;
   --link: #000000;
-  --focus-ring: rgba(0, 0, 0, 0.25);
   --shadow-cell: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
   --shadow-menu: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
   /* Signal path: colour-blind safe orange / blue pair */
@@ -127,9 +126,9 @@
 }
 
 /*
- * Lampboard bulb (src/components/lampboard.tsx). Static look only; motion animates the
- * layers (switch-on flicker + spring, breathing halo, cooling fade-out). All layers sit
- * under the letter (`.lamp` isolates, layers use z-index -1).
+ * Lamp bulb (src/components/lamp.tsx). Static look only; motion animates the layers
+ * (switch-on flicker + spring, cooling fade-out), CSS the breathing halo. All layers sit under the
+ * icon (`.lamp` isolates, layers use z-index -1).
  */
 @layer components {
   .lamp {
@@ -213,65 +212,96 @@
   }
 }
 
-/*
- * Light a lit lamp throws on the caps around it (values set per lamp in lampboard.tsx):
- * --lamp-light is the intensity (0..1), (--lamp-lx, --lamp-ly) the unit vector towards
- * the light. Registered so they animate: rims and shadows swing round and cross-fade as
- * the light moves to another lamp. Unlayered so it wins over the cell utilities.
- */
-@property --lamp-light {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --lamp-lx {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --lamp-ly {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-.lamp {
+/* The single large lamp: its light is wide enough by size alone, so it reaches less far. */
+.lamp-large {
   transition:
-    --lamp-light 550ms cubic-bezier(0.3, 0, 0.2, 1),
-    --lamp-lx 350ms ease-out,
-    --lamp-ly 350ms ease-out,
     border-color 500ms ease-out,
-    background-color 500ms ease-out,
     color 500ms ease-out;
 }
 
-.lamp[data-lit] {
-  transition-duration: 75ms;
+.lamp-large .lamp-pool {
+  width: 300%;
+  height: 170%;
 }
 
-.lamp:not([data-lit]) {
-  border-color: color-mix(in srgb, #ffc21a calc(var(--lamp-light) * 65%), var(--border));
-  background-color: color-mix(in srgb, #fff7d9 calc(var(--lamp-light) * 75%), var(--bg));
-  color: color-mix(in srgb, #8a5200 calc(var(--lamp-light) * 55%), var(--fg));
-  box-shadow:
-    /* Warm rim on the side of the cap facing the light. */
-    inset calc(var(--lamp-lx) * -6px) calc(var(--lamp-ly) * -6px) 8px -4px
-      rgb(255 190 30 / calc(var(--lamp-light) * 0.95)),
-    /* Shadow cast on the panel away from the light (leaning down-right with the angled light). */
-    calc(var(--lamp-lx) * -7px + 1px) calc(var(--lamp-ly) * -7px + 2px) 8px -2px
-      rgb(60 38 0 / calc(var(--lamp-light) * 0.4));
+.lamp-large .lamp-bloom {
+  inset: -80%;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lamp {
-    transition: none;
+.lamp-large .lamp-halo {
+  inset: -38%;
+}
+
+/* In CSS, not motion: it runs for hours, and this way it costs the page nothing. */
+.lamp-large .lamp-breath {
+  inset: 0;
+  opacity: 0;
+  animation: lamp-breath 2.4s ease-in-out 0.6s infinite alternate;
+}
+
+@keyframes lamp-breath {
+  to {
+    opacity: 0.6;
+    transform: scale(1.12);
   }
 }
 
-/* UI kit: focus ring colour token (used by src/components/ui). */
-@theme inline {
-  --color-focus-ring: var(--focus-ring);
+/* Small lamp of the level display; --glow (0..1) is written by src/components/levels.tsx. */
+.meter-lamp {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 1.75rem;
+  justify-self: center;
+  border: 2px solid var(--border);
+  border-radius: 9999px;
 }
 
+.meter-lamp .lamp-layer {
+  opacity: var(--glow, 0);
+  transition: opacity 80ms linear;
+}
+
+.meter-lamp .lamp-halo {
+  inset: -45%;
+}
+
+.meter-lamp .lamp-bulb {
+  box-shadow:
+    inset 1px 1px 2px rgb(255 255 255 / 0.95),
+    inset -1px -2px 3px rgb(220 120 0 / 0.4),
+    0 0 0 1px rgb(255 204 40),
+    0 0 6px 1px rgb(255 216 70);
+}
+
+/* Signal running along a wire (src/components/signal-path/wires.tsx). */
+.wire-flow {
+  stroke-dasharray: 1 15;
+  /* One pixel per step: looks the same as a smooth run and needs far fewer repaints. */
+  animation: wire-flow 700ms steps(16) infinite;
+}
+
+@keyframes wire-flow {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .lamp-large,
+  .meter-lamp .lamp-layer {
+    transition: none;
+  }
+
+  .wire-flow {
+    animation: none;
+  }
+}

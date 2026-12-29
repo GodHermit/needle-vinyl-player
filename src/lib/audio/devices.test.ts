@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  displayName,
   findDevice,
   inputKind,
   listInputs,
@@ -33,6 +34,11 @@ describe('inputs', () => {
     ['Навушники Bluetooth', 'bluetooth'],
     ['Scarlett 2i2 USB', 'other'],
   ])('%s is %s', (label, kind) => expect(inputKind(label)).toBe(kind))
+
+  it('shows names without USB ids', () => {
+    expect(displayName('USB AUDIO  CODEC (08bb:29c0)')).toBe('USB AUDIO CODEC')
+    expect(displayName('EMBERTON II (Bluetooth)')).toBe('EMBERTON II (Bluetooth)')
+  })
 
   it('lists every real input once', () => {
     expect(listInputs(MAC).map((d) => d.id)).toEqual(['mac', 'pods', 'usb'])

@@ -37,6 +37,7 @@ class FakeSession {
   setBuffer = (seconds: number) => {
     this.bufferSeconds = seconds
   }
+  refreshOutput = vi.fn()
   setOutput = async (sinkId: string) => {
     this.sinkId = sinkId
   }
@@ -156,6 +157,15 @@ describe('access', () => {
     expect(world.player.state.status).toBe('permission-denied')
     await world.player.requestAccess()
     expect(world.player.state.status).toBe('ready')
+  })
+
+  it('stays blocked when an output is picked after access was taken away', async () => {
+    const world = setup({ access: 'denied' })
+    await world.player.init()
+    world.player.state.outputs.push({ id: 'pods', label: PODS.label, connected: true })
+    await world.player.selectOutput('pods')
+    expect(world.player.state.outputId).toBe('pods')
+    expect(world.player.state.status).toBe('permission-denied')
   })
 
   it('keeps offering access when nothing is plugged in yet', async () => {
@@ -421,6 +431,59 @@ describe('playing', () => {
     expect(world.player.state.status).toBe('quiet')
     seconds(0.3, 0.1)
     expect(world.player.state.status).toBe('playing')
+  })
+
+  it('counts listening time only while there is sound, across stops, until it is reset', async () => {
+    const world = await playing()
+    const seconds = (level: number, count: number) => {
+      for (let i = 0; i < count * 25; i++) world.report({ left: level, right: level })
+    }
+    seconds(0.3, 10)
+    seconds(0.0005, 30)
+    expect(world.player.state.listened).toBeGreaterThanOrEqual(9)
+    expect(world.player.state.listened).toBeLessThanOrEqual(10)
+    await world.player.stop()
+    await world.player.play()
+    seconds(0.3, 5)
+    expect(world.player.state.listened).toBeGreaterThanOrEqual(14)
+    world.player.resetListened()
+    expect(world.player.state.listened).toBe(0)
+  })
+
+  it('lets the time stand still in the run-out groove, whatever ticks there', async () => {
+    const world = await playing()
+    for (let i = 0; i < 25 * 5; i++) world.report({ left: 0.3, right: 0.3 })
+    const { listened } = world.player.state
+    for (let i = 0; i < 25 * 300; i++) world.report({ left: i % 45 === 0 ? 0.03 : 0.001, right: 0.001 })
+    expect(world.player.state.status).toBe('quiet')
+    expect(world.player.state.listened).toBeLessThanOrEqual(listened + 1)
+  })
+
+  it('counts no time while the signal is too faint to be music', async () => {
+    const world = await playing()
+    for (let i = 0; i < 25 * 30; i++) world.report({ left: 0.0018, right: 0.0018 })
+    expect(world.player.state.status).toBe('low-signal')
+    expect(world.player.state.listened).toBe(0)
+  })
+
+  it('looks at the output again when the system default moves to another device', async () => {
+    const world = await playing()
+    await world.plug(MIC, USB, SPEAKERS, info('audiooutput', 'default', 'Default - MacBook Pro Speakers (Built-in)'))
+    world.last.refreshOutput.mockClear()
+    await world.plug(MIC, USB, SPEAKERS, PODS, info('audiooutput', 'default', 'Default - AirPods Pro (Bluetooth)'))
+    expect(world.last.refreshOutput).toHaveBeenCalledOnce()
+    await world.plug(MIC, USB, PODS, info('audiooutput', 'default', 'Default - AirPods Pro (Bluetooth)'))
+    expect(world.last.refreshOutput).toHaveBeenCalledOnce()
+  })
+
+  it('warns when the output keeps cutting out, until another one is chosen', async () => {
+    const world = await playing()
+    for (let total = 0; total <= 3; total++) {
+      for (let i = 0; i < 250; i++) world.report({ left: 0.3, right: 0.3, outputDropouts: total })
+    }
+    expect(world.player.state.outputUnstable).toBe(true)
+    await world.player.selectOutput('pods')
+    expect(world.player.state.outputUnstable).toBe(false)
   })
 
   it('stays stopped when Stop is pressed while starting', async () => {

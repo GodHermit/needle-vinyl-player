@@ -49,6 +49,7 @@ export interface AudioSession {
   open: () => Promise<void>
   setGain: (gain: number) => void
   setBuffer: (seconds: number) => void
+  refreshOutput: () => void
   setOutput: (sinkId: string) => Promise<void>
   close: () => Promise<void>
 }
@@ -198,8 +199,13 @@ export class Session implements AudioSession {
       if (this.closed) return
       this.command({ type: 'release' })
       ramp(output, this.volume)
-      if (this.info) this.publish({ ...this.info, outputRate: measureOutputRate(this.sinkId) })
+      this.refreshOutput()
     })
+  }
+
+  /** Call when "System default" has become another device. */
+  refreshOutput(): void {
+    if (this.info && !this.closed) this.publish({ ...this.info, outputRate: measureOutputRate(this.sinkId) })
   }
 
   async close(): Promise<void> {

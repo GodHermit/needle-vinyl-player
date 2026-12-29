@@ -31,6 +31,12 @@ export function inputKind(label: string): InputKind {
   return 'other'
 }
 
+export const isBluetooth = (label: string) => BLUETOOTH.test(label)
+
+/** A name without the USB ids Chrome adds: "USB AUDIO  CODEC (08bb:29c0)" → "USB AUDIO CODEC". */
+export const displayName = (label: string) =>
+  label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '').replace(/\s+/g, ' ')
+
 export function listInputs(devices: DeviceInfo[]): AudioDevice[] {
   return devices
     .filter((d) => d.kind === 'audioinput' && !ALIASES.has(d.deviceId))

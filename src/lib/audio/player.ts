@@ -1,4 +1,4 @@
-import { BUFFER_SECONDS } from './constants'
+import { BUFFER_SECONDS, QUIET_PEAK } from './constants'
 import type { BufferSize } from './constants'
 import {
   SYSTEM_DEFAULT,
@@ -9,6 +9,7 @@ import {
   systemOutputLabel,
 } from './devices'
 import type { AudioDevice, DeviceInfo, RememberedDevice } from './devices'
+import { DropoutMonitor } from './dropout-monitor'
 import { AudioFailure, asFailure } from './session'
 import type { AudioSession, FailureKind, SessionEvents, SessionOptions } from './session'
 import { ReportTotals } from './report-totals'
@@ -39,6 +40,10 @@ export interface PlayerState {
   systemOutput: string | null
   volume: number
   buffer: BufferSize
+  /** Whole seconds of sound heard since the last reset; silence does not count. */
+  listened: number
+  /** The output has cut out several times within the last minute. */
+  outputUnstable: boolean
   /** Facts about the running session; null when stopped. */
   info: SessionInfo | null
 }
@@ -73,6 +78,7 @@ export const volumeToGain = (volume: number) => (volume / 100) ** 2
 export class Player {
   state: PlayerState
   readonly canSetBuffer: boolean
+  readonly canChooseOutput: boolean
 
   private readonly env: PlayerEnvironment
   private readonly stateListeners = new Set<(state: PlayerState) => void>()
@@ -92,7 +98,9 @@ export class Player {
   private hasAccess = false
   private session: AudioSession | null = null
   private monitor = new SignalMonitor()
+  private dropouts = new DropoutMonitor()
   private totals = new ReportTotals()
+  private listenedSeconds = 0
   private lastReportAt = 0
   private silentFor = 0
   private resumesLeft = 0
@@ -102,6 +110,7 @@ export class Player {
   constructor(env: PlayerEnvironment, settings: Settings) {
     this.env = env
     this.canSetBuffer = env.canSetBuffer
+    this.canChooseOutput = env.canChooseOutput
     this.input = settings.input
     this.output = env.canChooseOutput ? settings.output : null
     this.state = {
@@ -114,6 +123,8 @@ export class Player {
       systemOutput: null,
       volume: settings.volume,
       buffer: settings.buffer,
+      listened: 0,
+      outputUnstable: false,
       info: null,
     }
   }
@@ -174,7 +185,7 @@ export class Player {
     if (turn !== this.turn) return
     const { restarting } = this
     this.restarting = false
-    this.dispatch({ type: 'devices', ready: device.connected, chosen: true })
+    if (this.hasAccess) this.dispatch({ type: 'devices', ready: device.connected, chosen: true })
     if (restarting) await this.play()
   }
 
@@ -182,8 +193,9 @@ export class Player {
     const device = this.state.outputs.find((d) => d.id === id)
     if (!device || !device.connected || id === this.state.outputId) return
     this.output = id === SYSTEM_DEFAULT ? null : { id: device.id, label: device.label }
-    this.patch({ outputId: id })
-    this.dispatch({ type: 'devices', ready: this.state.inputId !== null, chosen: true })
+    this.dropouts = new DropoutMonitor()
+    this.patch({ outputId: id, outputUnstable: false, failure: null })
+    if (this.hasAccess) this.dispatch({ type: 'devices', ready: this.state.inputId !== null, chosen: true })
     if (!this.session) return
     const { session } = this
     try {
@@ -201,6 +213,11 @@ export class Player {
   setBuffer(buffer: BufferSize): void {
     this.patch({ buffer })
     this.session?.setBuffer(BUFFER_SECONDS[buffer])
+  }
+
+  resetListened(): void {
+    this.listenedSeconds = 0
+    this.patch({ listened: 0 })
   }
 
   async play(): Promise<void> {
@@ -221,6 +238,7 @@ export class Player {
     // Counters cover the whole time since Play was pressed, interruptions included.
     if (!resuming) this.totals = new ReportTotals()
     this.monitor = new SignalMonitor()
+    this.dropouts = new DropoutMonitor()
     this.lastReportAt = this.env.now()
     this.silentFor = 0
     const isCurrent = () => this.session === session
@@ -295,13 +313,21 @@ export class Player {
     // Keep a missing output selected: silently replacing it could play through the speakers.
     if (this.output && !output) outputs.push({ ...this.output, connected: false })
 
+    const systemOutput = systemOutputLabel(devices)
+    const moved = !this.output && systemOutput !== this.state.systemOutput
     this.patch({
       inputs,
       outputs,
       inputId: input?.id ?? null,
       outputId: this.output?.id ?? SYSTEM_DEFAULT,
-      systemOutput: systemOutputLabel(devices),
+      systemOutput,
     })
+    if (moved && this.session) {
+      // The system moved the sound to another device: what we know about the old one is void.
+      this.dropouts = new DropoutMonitor()
+      this.patch({ outputUnstable: false })
+      this.session.refreshOutput()
+    }
 
     if (isActive(this.state.status) && this.output && !output) {
       this.fail(new AudioFailure('output', 'the chosen output is gone'))
@@ -325,10 +351,17 @@ export class Player {
       }
     } else {
       this.silentFor = 0
-      const kind = this.monitor.update(Math.max(report.left, report.right), seconds)
+      const peak = Math.max(report.left, report.right)
+      const kind = this.monitor.update(peak, seconds)
       this.dispatch({ type: 'signal', kind })
+      if (peak >= QUIET_PEAK && kind !== 'quiet') this.listenedSeconds += seconds
     }
     const total = this.totals.add(report)
+    const listened = Math.floor(this.listenedSeconds)
+    const outputUnstable = this.dropouts.update(total.outputDropouts, seconds)
+    if (listened !== this.state.listened || outputUnstable !== this.state.outputUnstable) {
+      this.patch({ listened, outputUnstable })
+    }
     for (const listener of this.reportListeners) listener(total)
   }
 
@@ -367,7 +400,7 @@ export class Player {
   private async closeSession(): Promise<void> {
     const { session } = this
     this.session = null
-    this.patch({ info: null })
+    this.patch({ info: null, outputUnstable: false })
     await session?.close()
   }
 

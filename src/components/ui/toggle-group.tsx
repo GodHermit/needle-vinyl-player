@@ -29,6 +29,7 @@ export function ToggleGroupItem({ className, size = 'md', ...props }: ToggleGrou
         'inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border bg-bg font-medium text-fg transition-colors hover:border-border-strong hover:bg-surface disabled:pointer-events-none disabled:opacity-[.65] [&_svg]:shrink-0',
         'data-[state=on]:z-10 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-fg data-[state=on]:hover:bg-primary-hover',
         focusRing,
+        'data-[state=on]:focus-visible:shadow-[inset_0_0_0_2px_var(--bg)]',
         size === 'sm' ? 'h-[33px] px-2 text-sm leading-5' : 'h-10 px-3 text-base leading-6',
         className,
       )}

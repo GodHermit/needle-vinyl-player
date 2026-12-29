@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { isActive } from '../lib/audio/status'
+import { canStop } from '../lib/audio/status'
 import { player } from '../state'
 
 /**
@@ -9,18 +9,20 @@ import { player } from '../state'
 const CONTROLS =
   'a, button, input, select, textarea, [contenteditable], [role=listbox], [role=dialog]'
 
+/** Pressing the output in use again does nothing, and a click leaves the focus there. */
+const CHOSEN_OUTPUT = 'main [role=radio][aria-checked=true]'
+
 /** Space plays and stops, unless a control has the focus. */
 export function useSpaceKey(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== ' ' || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-      if (event.target instanceof Element && event.target.closest(CONTROLS)) return
+      if (event.target instanceof Element && event.target.closest(CONTROLS) && !event.target.matches(CHOSEN_OUTPUT)) return
       // Otherwise the page scrolls.
       event.preventDefault()
       if (event.repeat) return
-      const { status } = player.state
-      if (isActive(status) || status === 'input-lost') void player.stop()
+      if (canStop(player.state.status)) void player.stop()
       else void player.play()
     }
     window.addEventListener('keydown', onKeyDown)

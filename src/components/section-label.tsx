@@ -8,7 +8,7 @@ export interface SectionLabelProps extends ComponentProps<'h2'> {
   info: ReactNode
 }
 
-/** "Levels:" / "Signal path:" caption in the `.form-label` style. */
+/** "Play through:" / "Events:" caption in the `.form-label` style. */
 export function SectionLabel({ className, info, children, ...props }: SectionLabelProps) {
   return (
     <div className="flex items-center gap-1">

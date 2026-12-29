@@ -1,5 +1,7 @@
 import { CAPTURE_QUEUE_BLOCKS, GAIN_RAMP_SECONDS } from './constants'
 import workletUrl from './output.worklet.ts?worker&url'
+import { SpectrumTap } from './spectrum'
+import type { Spectrum } from './spectrum'
 import type {
   CaptureWarning,
   OutputOptions,
@@ -50,6 +52,8 @@ export interface AudioSession {
   setGain: (gain: number) => void
   setBuffer: (seconds: number) => void
   refreshOutput: () => void
+  /** The sound of this moment, for a picture of it; null before it starts. */
+  readSpectrum: () => Spectrum | null
   setOutput: (sinkId: string) => Promise<void>
   close: () => Promise<void>
 }
@@ -115,6 +119,7 @@ interface Output {
   context: AudioContext
   node: AudioWorkletNode
   gain: GainNode
+  tap: SpectrumTap
 }
 
 /** One press of Play: from the turntable to the output, until `close`. */
@@ -201,6 +206,10 @@ export class Session implements AudioSession {
       ramp(output, this.volume)
       this.refreshOutput()
     })
+  }
+
+  readSpectrum(): Spectrum | null {
+    return this.output && this.output.tap.read()
   }
 
   /** Call when "System default" has become another device. */
@@ -301,7 +310,7 @@ export class Session implements AudioSession {
     }
     const gain = new GainNode(context, { gain: 0 })
     node.connect(gain).connect(context.destination)
-    const output = { context, node, gain }
+    const output = { context, node, gain, tap: new SpectrumTap(context, node) }
     this.output = output
     ramp(output, this.volume)
     return output

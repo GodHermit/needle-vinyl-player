@@ -39,3 +39,22 @@ export function saveSettings(settings: Settings): void {
     // Private windows may refuse storage; the app works without it.
   }
 }
+
+const DETAILS_KEY = 'needle-details'
+
+/** Whether the details were left open. */
+export function loadDetails(): boolean {
+  try {
+    return localStorage.getItem(DETAILS_KEY) === 'open'
+  } catch {
+    return false
+  }
+}
+
+export function saveDetails(open: boolean): void {
+  try {
+    localStorage.setItem(DETAILS_KEY, open ? 'open' : 'closed')
+  } catch {
+    // As above.
+  }
+}

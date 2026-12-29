@@ -1,14 +1,17 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { Profiler } from 'react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { PlayerState } from './lib/audio/player'
 import type { Report } from './lib/audio/types'
+import { SessionLog } from './lib/audio/session-log'
 import { player as realPlayer, usePlayer } from './state'
+import { useLooks } from './state/looks'
 
 vi.mock('./state', async () => {
   const { create } = await import('zustand')
+  const { SessionLog } = await import('./lib/audio/session-log')
   const store = create(() => ({}))
   const listeners = new Set<(report: unknown) => void>()
   return {
@@ -22,16 +25,20 @@ vi.mock('./state', async () => {
       requestAccess: vi.fn(),
       selectInput: vi.fn(),
       selectOutput: vi.fn(),
+      readSpectrum: () => null,
       setVolume: vi.fn(),
       setBuffer: vi.fn(),
-      resetListened: vi.fn(),
       play: vi.fn(),
       stop: vi.fn(),
       onReport(listener: (report: unknown) => void) {
         listeners.add(listener)
         return () => listeners.delete(listener)
       },
-      report: (report: unknown) => listeners.forEach((listener) => listener(report)),
+      log: new SessionLog(),
+      report(report: Report) {
+        this.log.add(report, 1)
+        listeners.forEach((listener) => listener(report))
+      },
     },
   }
 })
@@ -54,7 +61,6 @@ const READY: PlayerState = {
   systemOutput: 'MacBook Pro Speakers (Built-in)',
   volume: 80,
   buffer: 'normal',
-  listened: 0,
   outputUnstable: false,
   info: null,
 }
@@ -81,12 +87,13 @@ const REPORT: Report = {
 }
 
 const change = (state: Partial<PlayerState>) => act(() => usePlayer.setState(state))
-const fault = (name: string) => document.querySelector(`[data-fault="${name}"]`)
-const digits = () =>
-  [...screen.getByRole('timer').querySelectorAll('[data-digit]')].map((e) => e.getAttribute('data-digit')).join('')
+const figure = (name: string) => document.querySelector(`[data-figure="${name}"]`)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
+  useLooks.setState([], true)
+  player.log = new SessionLog()
   player.canSetBuffer = true
   player.canChooseOutput = true
   usePlayer.setState(READY)
@@ -128,13 +135,12 @@ describe('controls', () => {
   it('shows tidy device names and what the system default is', () => {
     render(<App />)
     expect(screen.getByRole('combobox', { name: 'Turntable:' })).toHaveTextContent(/^USB AUDIO CODEC$/)
-    expect(screen.getByText('Now: MacBook Pro Speakers (Built-in)')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^System default/ })).toHaveTextContent('Now MacBook Pro Speakers')
   })
 
   it('explains why the output cannot be chosen in some browsers', () => {
     player.canChooseOutput = false
     render(<App />)
-    expect(screen.getByRole('combobox', { name: 'Output:' })).toBeDisabled()
     expect(screen.getByText(/This browser cannot choose an output/)).toBeInTheDocument()
   })
 
@@ -170,9 +176,16 @@ describe('Space key', () => {
     expect(player.play).toHaveBeenCalledOnce()
   })
 
+  it('still works after an output was clicked', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('radio', { name: /^System default/ }))
+    await userEvent.keyboard(' ')
+    expect(player.play).toHaveBeenCalledOnce()
+  })
+
   it('belongs to the focused control', async () => {
     render(<App />)
-    act(() => screen.getByRole('button', { name: 'About Levels' }).focus())
+    act(() => screen.getByRole('button', { name: 'About Turntable' }).focus())
     await userEvent.keyboard(' ')
     expect(player.play).not.toHaveBeenCalled()
   })
@@ -191,61 +204,146 @@ describe('Space key', () => {
   })
 })
 
-describe('listening time', () => {
-  it('shows minutes and seconds, also after more than 99 minutes', () => {
-    change({ listened: 21 * 60 + 47 })
+describe('outputs', () => {
+  it('moves the music with one click, and offers no device that is not there', async () => {
+    change({ outputs: [...READY.outputs, { id: 'dac', label: 'Desk DAC (1234:abcd)', connected: true }] })
     render(<App />)
-    expect(digits()).toBe('2147')
-    expect(screen.getByRole('timer')).toHaveAccessibleName('21 minutes 47 seconds')
-    change({ listened: 101 * 60 + 1 })
-    expect(digits()).toBe('10101')
-    expect(screen.getByRole('timer')).toHaveAccessibleName('101 minutes 1 second')
-  })
-
-  it('can be reset once there is something to reset', async () => {
-    render(<App />)
-    const reset = screen.getByRole('button', { name: 'Reset time' })
-    await userEvent.click(reset)
-    expect(reset).toHaveAttribute('aria-disabled', 'true')
-    expect(player.resetListened).not.toHaveBeenCalled()
-    change({ listened: 5 })
-    await userEvent.click(reset)
-    expect(player.resetListened).toHaveBeenCalledOnce()
-  })
-
-  it.each([
-    ['ready', false],
-    ['playing', true],
-    ['low-signal', true],
-    ['quiet', false],
-  ] as const)('lamp while %s: %s', (status, lit) => {
-    change({ status })
-    render(<App />)
-    expect(document.querySelector('.lamp')?.hasAttribute('data-lit')).toBe(lit)
+    const group = within(screen.getByRole('radiogroup', { name: 'Play through:' }))
+    expect(group.getByRole('radio', { name: /^System default/ })).toBeChecked()
+    expect(group.getByRole('radio', { name: /^AirPods Pro/ })).toBeDisabled()
+    expect(group.getByRole('radio', { name: /^AirPods Pro/ })).toHaveTextContent('Not connected')
+    await userEvent.click(group.getByRole('radio', { name: /^Desk DAC/ }))
+    expect(player.selectOutput).toHaveBeenCalledWith('dac')
   })
 })
 
-describe('levels and signal path', () => {
-  it('follows the reports without rendering, and goes dark after Stop', () => {
-    change(PLAYING)
-    render(<App />)
-    const left = screen.getByRole('meter', { name: 'Left level' })
-    act(() => player.report(REPORT))
-    expect(within(left).getByText('−6 dB')).toBeInTheDocument()
-    expect(left.querySelector<HTMLElement>('.meter-lamp')?.style.getPropertyValue('--glow')).toBe('1')
-    expect(fault('underruns')).toHaveTextContent('1')
-    expect(fault('overflows')).toHaveTextContent('2')
-    expect(fault('lost')).toHaveTextContent('3')
-    expect(fault('outputDropouts')).toHaveTextContent('not measured')
+describe('name and icon of an output', () => {
+  const edit = (name: string) => userEvent.click(screen.getByRole('button', { name: `Change name and icon of ${name}` }))
 
-    change({ status: 'ready', info: null })
-    expect(left).toHaveAttribute('aria-valuetext', 'silent')
-    expect(left.querySelector<HTMLElement>('.meter-lamp')?.style.getPropertyValue('--glow')).toBe('')
-    // The counters stay readable.
-    expect(fault('underruns')).toHaveTextContent('1')
+  it('can be changed, even of one that is not connected, and changed back', async () => {
+    render(<App />)
+    await edit('AirPods Pro')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name:' }), 'My pods')
+    await userEvent.click(screen.getByRole('radio', { name: 'Living room' }))
+    expect(player.play).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('textbox', { name: 'Name:' }))
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    const tile = screen.getByRole('radio', { name: /^My pods/ })
+    expect(tile.querySelector('.lucide-sofa')).toBeInTheDocument()
+    expect(player.selectOutput).not.toHaveBeenCalled()
+
+    await edit('My pods')
+    await userEvent.click(screen.getByRole('button', { name: 'Back to “AirPods Pro”' }))
+    expect(screen.getByRole('textbox', { name: 'Name:' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('radio', { name: /^AirPods Pro/ }).querySelector('.lucide-earbuds')).toBeInTheDocument()
   })
 
-  it('does not render the page for level reports', () => {
+  it('is used wherever the output is mentioned', () => {
+    useLooks.setState([{ id: 'airpods', label: 'AirPods Pro (Bluetooth)', name: 'My pods', icon: null }], true)
+    change({ status: 'output-lost', outputId: 'airpods', systemOutput: 'AirPods Pro (Bluetooth)' })
+    render(<App />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^My pods is disconnected/)
+    expect(screen.getByRole('radio', { name: /^System default/ })).toHaveTextContent('Now My pods')
+  })
+
+  it('lets Shift+Tab pass through the outputs', async () => {
+    change({ outputs: READY.outputs.map((output) => ({ ...output, connected: true })), outputId: 'airpods' })
+    render(<App />)
+    act(() => screen.getByRole('button', { name: 'Show details' }).focus())
+    const visited: (string | null)[] = []
+    for (let i = 0; i < 5; i++) {
+      await userEvent.tab({ shift: true })
+      visited.push(document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent)
+    }
+    expect(visited).toEqual([
+      'Change name and icon of AirPods Pro',
+      'AirPods ProBluetooth',
+      'System defaultNow MacBook Pro Speakers',
+      'About Play through',
+      'Volume',
+    ])
+  })
+
+  it('cannot be changed for the system default', () => {
+    render(<App />)
+    expect(screen.queryByRole('button', { name: /icon of System default/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('details', () => {
+  const show = () => userEvent.click(screen.getByRole('button', { name: 'Show details' }))
+
+  it('are hidden until asked for, and stay the way they were left', async () => {
+    const { unmount } = render(<App />)
+    expect(screen.queryByText('Highest peak')).not.toBeInTheDocument()
+    await show()
+    expect(screen.getByText('Highest peak')).toBeVisible()
+    unmount()
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Hide details' }))
+    expect(screen.queryByText('Highest peak')).not.toBeInTheDocument()
+  })
+
+  it('show what was measured before they were opened, and after Stop', async () => {
+    change(PLAYING)
+    render(<App />)
+    act(() => player.report(REPORT))
+    await show()
+    expect(figure('highest')).toHaveTextContent('-6.0 dB')
+    expect(figure('underruns')).toHaveTextContent('1')
+    expect(figure('outputDropouts')).toHaveTextContent('not measured')
+    expect(screen.getByText('00:01 Underruns: 1, Overflows: 2, Lost 10 ms blocks: 3')).toBeInTheDocument()
+    expect(screen.getByText('44100 Hz')).toBeInTheDocument()
+    change({ status: 'ready', info: null })
+    expect(figure('underruns')).toHaveTextContent('1')
+  })
+
+  it('set the buffer, except in basic mode', async () => {
+    render(<App />)
+    await show()
+    expect(screen.getByRole('combobox', { name: 'Buffer:' })).toHaveTextContent('Normal (600 ms)')
+    expect(screen.queryByText('Basic mode')).not.toBeInTheDocument()
+    act(() => screen.getByRole('combobox', { name: 'Buffer:' }).focus())
+    await userEvent.keyboard('{Enter}{ArrowDown}{Enter}')
+    expect(player.setBuffer).toHaveBeenCalledWith('long')
+  })
+
+  it('explain basic mode', async () => {
+    player.canSetBuffer = false
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'About Basic mode' })).toBeInTheDocument()
+    await show()
+    expect(screen.getByRole('combobox', { name: 'Buffer:' })).toBeDisabled()
+    expect(screen.getByText('This browser manages the buffer itself.')).toBeInTheDocument()
+  })
+})
+
+describe('equalizer', () => {
+  /** Runs the frames that were asked for, by hand. */
+  const frames = () => {
+    let waiting: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => waiting.push(callback))
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      waiting = []
+    })
+    return {
+      get waiting() {
+        return waiting.length
+      },
+      run(now: number) {
+        const due = waiting
+        waiting = []
+        due.forEach((callback) => callback(now))
+      },
+    }
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('does not render the page for frames and level reports', async () => {
+    localStorage.setItem('needle-details', 'open')
+    const animation = frames()
     change(PLAYING)
     const onRender = vi.fn()
     render(
@@ -253,66 +351,28 @@ describe('levels and signal path', () => {
         <App />
       </Profiler>,
     )
+    // The first one brings new events, which are rendered; React settles with the second.
+    act(() => player.report(REPORT))
+    act(() => player.report(REPORT))
     onRender.mockClear()
     act(() => {
-      for (let i = 0; i < 50; i++) player.report({ ...REPORT, left: i / 100 })
+      for (let i = 0; i < 50; i++) {
+        player.report({ ...REPORT, left: i / 100 })
+        animation.run(i * 40)
+      }
     })
+    expect(figure('level')).toHaveTextContent('-6.2 dB / -12.0 dB')
+    expect(animation.waiting).toBe(1)
     expect(onRender).not.toHaveBeenCalled()
   })
 
-  it('counts from zero after a new Play, but not after an interruption', () => {
+  it('rests while nothing plays', () => {
+    const animation = frames()
+    render(<App />)
+    expect(animation.waiting).toBe(0)
     change(PLAYING)
-    render(<App />)
-    act(() => player.report(REPORT))
-    change({ status: 'input-lost' })
-    change({ status: 'starting' })
-    expect(fault('lost')).toHaveTextContent('3')
-    change({ status: 'ready' })
-    change({ status: 'starting' })
-    expect(fault('lost')).toHaveTextContent('0')
-  })
-
-  it('says in words when the signal clips', () => {
-    change(PLAYING)
-    render(<App />)
-    expect(screen.queryByText(/^Clipping/)).not.toBeInTheDocument()
-    act(() => player.report({ ...REPORT, right: 1 }))
-    expect(screen.getByText(/^Clipping on the right/)).toBeInTheDocument()
-  })
-
-  it('shows the real devices and sample rates', () => {
-    change(PLAYING)
-    render(<App />)
-    const path = within(screen.getByRole('group', { name: 'Path of the sound' }))
-    for (const text of ['USB AUDIO CODEC', '48 kHz', 'MacBook Pro Speakers (Built-in)', '44.1 kHz', 'converted from 48 kHz']) {
-      expect(path.getByText(text)).toBeInTheDocument()
-    }
-  })
-
-  it('does not call different rates the same when the browser converts first', () => {
-    change({ ...PLAYING, info: { ...PLAYING.info!, inputRate: 44100, contextRate: 48000, outputRate: 48000 } })
-    render(<App />)
-    expect(screen.getByText('converted from 44.1 kHz')).toBeInTheDocument()
-  })
-
-  it('sets the buffer, and never leaves it without a choice', async () => {
-    render(<App />)
-    await userEvent.click(screen.getByRole('radio', { name: 'Long' }))
-    expect(player.setBuffer).toHaveBeenCalledWith('long')
-    await userEvent.click(screen.getByRole('radio', { name: 'Normal' }))
-    expect(player.setBuffer).toHaveBeenCalledOnce()
-  })
-
-  it('explains basic mode and offers no buffer there', () => {
-    player.canSetBuffer = false
-    render(<App />)
-    expect(screen.getByText('Basic mode')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'About Basic mode' })).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: 'Long' })).not.toBeInTheDocument()
-    expect(screen.getByText('automatic')).toBeInTheDocument()
-    change(PLAYING)
+    expect(animation.waiting).toBe(1)
     change({ status: 'ready', info: null })
-    expect(screen.getByText('automatic')).toBeInTheDocument()
-    expect(fault('underruns')).toHaveTextContent('not measured')
+    expect(animation.waiting).toBe(0)
   })
 })

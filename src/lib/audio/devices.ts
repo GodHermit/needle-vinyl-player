@@ -37,6 +37,15 @@ export const isBluetooth = (label: string) => BLUETOOTH.test(label)
 export const displayName = (label: string) =>
   label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '').replace(/\s+/g, ' ')
 
+/** "AirPods Pro (Bluetooth)" → the name, and what kind of device it is when Chrome tells. */
+export function splitName(label: string): { name: string; kind: string | null } {
+  const name = displayName(label)
+  const kind = /^(.+) \((Bluetooth|Built-in|Virtual|USB|HDMI|DisplayPort|AirPlay)\)$/i.exec(name)
+  return kind ? { name: kind[1], kind: kind[2] } : { name, kind: null }
+}
+
+export const isHeadphones = (label: string) => HEADPHONES.test(label)
+
 export function listInputs(devices: DeviceInfo[]): AudioDevice[] {
   return devices
     .filter((d) => d.kind === 'audioinput' && !ALIASES.has(d.deviceId))
@@ -90,5 +99,5 @@ export function isMicrophone(label: string): boolean {
 
 /** A microphone that can hear the speakers it plays through will howl. */
 export function mayFeedBack(inputLabel: string, outputLabel: string): boolean {
-  return isMicrophone(inputLabel) && !HEADPHONES.test(outputLabel)
+  return isMicrophone(inputLabel) && !isHeadphones(outputLabel)
 }

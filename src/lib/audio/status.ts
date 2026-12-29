@@ -38,6 +38,11 @@ export function isActive(status: Status): boolean {
   return status === 'starting' || isPlaying(status)
 }
 
+/** Something is on that Stop would end, even if it only waits for the turntable to come back. */
+export function canStop(status: Status): boolean {
+  return isActive(status) || status === 'input-lost'
+}
+
 /** Every status change of the app. Events that make no sense in a status leave it as it is. */
 export function nextStatus(status: Status, event: StatusEvent): Status {
   const idle = event.type === 'devices' || event.type === 'stop' ? (event.ready ? 'ready' : 'no-turntable') : status
@@ -47,7 +52,7 @@ export function nextStatus(status: Status, event: StatusEvent): Status {
     case 'permission-denied':
       return 'permission-denied'
     case 'devices':
-      if (isActive(status) || status === 'input-lost') return status
+      if (canStop(status)) return status
       // Keep a message on screen until the user reacts to it.
       if ((status === 'output-lost' || status === 'error') && !event.chosen) return status
       return idle
@@ -63,7 +68,7 @@ export function nextStatus(status: Status, event: StatusEvent): Status {
     case 'signal':
       return isPlaying(status) ? SIGNAL_STATUS[event.kind] : status
     case 'stop':
-      return isActive(status) || status === 'input-lost' ? idle : status
+      return canStop(status) ? idle : status
     case 'input-lost':
       return isActive(status) ? 'input-lost' : status
     case 'output-lost':

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   displayName,
+  splitName,
   findDevice,
   inputKind,
   listInputs,
@@ -89,5 +90,14 @@ describe('feedback', () => {
     expect(mayFeedBack('MacBook Pro Microphone (Built-in)', 'System default')).toBe(true)
     expect(mayFeedBack('MacBook Pro Microphone (Built-in)', 'AirPods Pro (Bluetooth)')).toBe(false)
     expect(mayFeedBack('USB Audio CODEC', 'MacBook Pro Speakers (Built-in)')).toBe(false)
+  })
+})
+
+describe('splitName', () => {
+  it('separates the kind of device from its name', () => {
+    expect(splitName('AirPods Pro (Bluetooth)')).toEqual({ name: 'AirPods Pro', kind: 'Bluetooth' })
+    expect(splitName('MacBook Pro Speakers (Built-in)')).toEqual({ name: 'MacBook Pro Speakers', kind: 'Built-in' })
+    expect(splitName('USB  DAC (1234:abcd)')).toEqual({ name: 'USB DAC', kind: null })
+    expect(splitName('Desk (left)')).toEqual({ name: 'Desk (left)', kind: null })
   })
 })

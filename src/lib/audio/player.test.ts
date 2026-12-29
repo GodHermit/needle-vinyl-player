@@ -38,6 +38,7 @@ class FakeSession {
     this.bufferSeconds = seconds
   }
   refreshOutput = vi.fn()
+  readSpectrum = () => null
   setOutput = async (sinkId: string) => {
     this.sinkId = sinkId
   }
@@ -433,39 +434,6 @@ describe('playing', () => {
     expect(world.player.state.status).toBe('playing')
   })
 
-  it('counts listening time only while there is sound, across stops, until it is reset', async () => {
-    const world = await playing()
-    const seconds = (level: number, count: number) => {
-      for (let i = 0; i < count * 25; i++) world.report({ left: level, right: level })
-    }
-    seconds(0.3, 10)
-    seconds(0.0005, 30)
-    expect(world.player.state.listened).toBeGreaterThanOrEqual(9)
-    expect(world.player.state.listened).toBeLessThanOrEqual(10)
-    await world.player.stop()
-    await world.player.play()
-    seconds(0.3, 5)
-    expect(world.player.state.listened).toBeGreaterThanOrEqual(14)
-    world.player.resetListened()
-    expect(world.player.state.listened).toBe(0)
-  })
-
-  it('lets the time stand still in the run-out groove, whatever ticks there', async () => {
-    const world = await playing()
-    for (let i = 0; i < 25 * 5; i++) world.report({ left: 0.3, right: 0.3 })
-    const { listened } = world.player.state
-    for (let i = 0; i < 25 * 300; i++) world.report({ left: i % 45 === 0 ? 0.03 : 0.001, right: 0.001 })
-    expect(world.player.state.status).toBe('quiet')
-    expect(world.player.state.listened).toBeLessThanOrEqual(listened + 1)
-  })
-
-  it('counts no time while the signal is too faint to be music', async () => {
-    const world = await playing()
-    for (let i = 0; i < 25 * 30; i++) world.report({ left: 0.0018, right: 0.0018 })
-    expect(world.player.state.status).toBe('low-signal')
-    expect(world.player.state.listened).toBe(0)
-  })
-
   it('looks at the output again when the system default moves to another device', async () => {
     const world = await playing()
     await world.plug(MIC, USB, SPEAKERS, info('audiooutput', 'default', 'Default - MacBook Pro Speakers (Built-in)'))
@@ -474,6 +442,27 @@ describe('playing', () => {
     expect(world.last.refreshOutput).toHaveBeenCalledOnce()
     await world.plug(MIC, USB, PODS, info('audiooutput', 'default', 'Default - AirPods Pro (Bluetooth)'))
     expect(world.last.refreshOutput).toHaveBeenCalledOnce()
+  })
+
+  it('logs what happened since Play, across an interruption, until the next Play', async () => {
+    const world = await playing()
+    for (let i = 0; i < 25 * 16; i++) world.report({ left: 0.5, right: 0.4, outputDropouts: 0 })
+    world.report({ left: 0.5, right: 0.4, outputDropouts: 1 })
+    await world.plug(MIC, SPEAKERS, PODS)
+    await world.plug(MIC, USB, SPEAKERS, PODS)
+    await world.player.stop()
+    const { log } = world.player
+    expect(log.events).toEqual([
+      '00:00 Playing',
+      '00:16 Output dropouts: 1',
+      '00:16 Turntable disconnected',
+      '00:16 Playing',
+      '00:16 Stopped',
+    ])
+    expect(log.figures()).toMatchObject({ time: '00:16', highest: '-6.0 dB', outputDropouts: '1' })
+    await world.player.play()
+    expect(world.player.log.events).toEqual(['00:00 Playing'])
+    expect(world.player.log.figures().outputDropouts).toBe('–')
   })
 
   it('warns when the output keeps cutting out, until another one is chosen', async () => {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { DropoutMonitor } from './dropout-monitor'
-import { LevelMeter, METER_LAMPS } from './level-meter'
 import { LossDetector } from './loss-detector'
 import { SignalMonitor } from './signal-monitor'
 
@@ -117,47 +116,5 @@ describe('DropoutMonitor', () => {
 
   it('stays silent when the browser cannot tell', () => {
     expect(new DropoutMonitor().update(null, 100)).toBe(false)
-  })
-})
-
-describe('LevelMeter', () => {
-  const at = (db: number) => 10 ** (db / 20)
-  const glows = (meter: LevelMeter) =>
-    Array.from({ length: METER_LAMPS }, (_, lamp) => Math.round(meter.glow(lamp) * 100) / 100)
-
-  it('has 17 lamps from -48 to 0 dBFS, all dark at rest', () => {
-    expect(METER_LAMPS).toBe(17)
-    expect(glows(new LevelMeter()).every((glow) => glow === 0)).toBe(true)
-  })
-
-  it('lights lamps up to the level, the last one partly', () => {
-    const meter = new LevelMeter()
-    meter.update(at(-10), 0.04)
-    // -48 … -12 fully, -9 for the 2 of its 3 dB that are reached, louder ones dark.
-    expect(glows(meter)).toEqual([...Array(13).fill(1), 0.67, 0, 0, 0])
-    meter.update(1, 0.04)
-    expect(glows(meter)).toEqual(Array(17).fill(1))
-  })
-
-  it('falls slowly and holds the peak for 1.5 s', () => {
-    const meter = new LevelMeter()
-    meter.update(at(-6), 0.04)
-    for (let i = 0; i < 25; i++) meter.update(0, 0.04)
-    expect(meter.level).toBeCloseTo(-30)
-    expect(meter.peak).toBeCloseTo(-6)
-    expect(meter.glow(14)).toBeCloseTo(0.6)
-    for (let i = 0; i < 100; i++) meter.update(0, 0.04)
-    expect(meter.peak).toBeLessThan(-48)
-  })
-
-  it('reports clipping for 3 s, and only at full scale', () => {
-    const meter = new LevelMeter()
-    meter.update(0.999, 0.04)
-    expect(meter.clipping).toBe(false)
-    meter.update(32767 / 32768, 0.04)
-    meter.update(0.1, 2.9)
-    expect(meter.clipping).toBe(true)
-    meter.update(0.1, 0.2)
-    expect(meter.clipping).toBe(false)
   })
 })

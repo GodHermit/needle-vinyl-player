@@ -1,4 +1,4 @@
-import { BUFFER_SECONDS, QUIET_PEAK } from './constants'
+import { BUFFER_SECONDS } from './constants'
 import type { BufferSize } from './constants'
 import {
   SYSTEM_DEFAULT,
@@ -13,8 +13,10 @@ import { DropoutMonitor } from './dropout-monitor'
 import { AudioFailure, asFailure } from './session'
 import type { AudioSession, FailureKind, SessionEvents, SessionOptions } from './session'
 import { ReportTotals } from './report-totals'
+import { SessionLog } from './session-log'
+import type { Spectrum } from './spectrum'
 import { SignalMonitor } from './signal-monitor'
-import { isActive, nextStatus } from './status'
+import { canStop, isActive, nextStatus } from './status'
 import type { Status, StatusEvent } from './status'
 import type { Report, SessionInfo } from './types'
 
@@ -40,8 +42,6 @@ export interface PlayerState {
   systemOutput: string | null
   volume: number
   buffer: BufferSize
-  /** Whole seconds of sound heard since the last reset; silence does not count. */
-  listened: number
   /** The output has cut out several times within the last minute. */
   outputUnstable: boolean
   /** Facts about the running session; null when stopped. */
@@ -100,7 +100,9 @@ export class Player {
   private monitor = new SignalMonitor()
   private dropouts = new DropoutMonitor()
   private totals = new ReportTotals()
-  private listenedSeconds = 0
+  /** What was measured since Play; kept after Stop. */
+  log = new SessionLog()
+  private playedAt = 0
   private lastReportAt = 0
   private silentFor = 0
   private resumesLeft = 0
@@ -123,7 +125,6 @@ export class Player {
       systemOutput: null,
       volume: settings.volume,
       buffer: settings.buffer,
-      listened: 0,
       outputUnstable: false,
       info: null,
     }
@@ -205,6 +206,11 @@ export class Player {
     }
   }
 
+  /** The sound of this moment, for a picture of it; null when stopped. */
+  readSpectrum(): Spectrum | null {
+    return this.session && this.session.readSpectrum()
+  }
+
   setVolume(volume: number): void {
     this.patch({ volume })
     this.session?.setGain(volumeToGain(volume))
@@ -213,11 +219,6 @@ export class Player {
   setBuffer(buffer: BufferSize): void {
     this.patch({ buffer })
     this.session?.setBuffer(BUFFER_SECONDS[buffer])
-  }
-
-  resetListened(): void {
-    this.listenedSeconds = 0
-    this.patch({ listened: 0 })
   }
 
   async play(): Promise<void> {
@@ -236,7 +237,11 @@ export class Player {
     this.turn++
     this.restarting = false
     // Counters cover the whole time since Play was pressed, interruptions included.
-    if (!resuming) this.totals = new ReportTotals()
+    if (!resuming) {
+      this.totals = new ReportTotals()
+      this.log = new SessionLog()
+      this.playedAt = this.env.now()
+    }
     this.monitor = new SignalMonitor()
     this.dropouts = new DropoutMonitor()
     this.lastReportAt = this.env.now()
@@ -295,7 +300,7 @@ export class Player {
 
     const inputs = listInputs(devices)
     const outputs = listOutputs(devices, this.env.canChooseOutput)
-    const waiting = isActive(this.state.status) || this.state.status === 'input-lost'
+    const waiting = canStop(this.state.status)
 
     let input: AudioDevice | null
     if (waiting) {
@@ -354,14 +359,11 @@ export class Player {
       const peak = Math.max(report.left, report.right)
       const kind = this.monitor.update(peak, seconds)
       this.dispatch({ type: 'signal', kind })
-      if (peak >= QUIET_PEAK && kind !== 'quiet') this.listenedSeconds += seconds
     }
     const total = this.totals.add(report)
-    const listened = Math.floor(this.listenedSeconds)
+    this.log.add(total, this.sincePlay(now))
     const outputUnstable = this.dropouts.update(total.outputDropouts, seconds)
-    if (listened !== this.state.listened || outputUnstable !== this.state.outputUnstable) {
-      this.patch({ listened, outputUnstable })
-    }
+    if (outputUnstable !== this.state.outputUnstable) this.patch({ outputUnstable })
     for (const listener of this.reportListeners) listener(total)
   }
 
@@ -406,7 +408,13 @@ export class Player {
 
   private dispatch(event: StatusEvent): void {
     const status = nextStatus(this.state.status, event)
-    if (status !== this.state.status) this.patch({ status })
+    if (status === this.state.status) return
+    this.log.change(status, this.state.status, this.sincePlay(this.env.now()))
+    this.patch({ status })
+  }
+
+  private sincePlay(now: number): number {
+    return (now - this.playedAt) / 1000
   }
 
   private patch(change: Partial<PlayerState>): void {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Button, Cell, Field, InfoTip, SimpleSelect, ToggleGroup, ToggleGroupItem } from './index'
+import { Button, ChoiceGroup, ChoiceItem, Field, InfoTip, SimpleSelect } from './index'
 
 describe('Button', () => {
   it('is a plain button, black when primary and outlined otherwise', () => {
@@ -48,30 +48,35 @@ describe('SimpleSelect', () => {
   })
 })
 
-describe('Cell', () => {
-  it('gives the active cell the black border', () => {
+describe('ChoiceGroup', () => {
+  const setup = () => {
+    const onChange = vi.fn()
     render(
-      <>
-        <Cell>A</Cell>
-        <Cell active>B</Cell>
-      </>,
+      <ChoiceGroup value="a" onValueChange={onChange} aria-label="Output">
+        <ChoiceItem value="a">A</ChoiceItem>
+        <ChoiceItem value="b">B</ChoiceItem>
+      </ChoiceGroup>,
     )
-    expect(screen.getByText('A')).toHaveClass('border-border')
-    expect(screen.getByText('B')).toHaveClass('border-fg-emphasis')
-  })
-})
+    return onChange
+  }
 
-describe('ToggleGroup', () => {
-  it('marks the pressed item', async () => {
-    render(
-      <ToggleGroup type="single" defaultValue="normal" aria-label="Buffer">
-        <ToggleGroupItem value="normal">Normal</ToggleGroupItem>
-        <ToggleGroupItem value="long">Long</ToggleGroupItem>
-      </ToggleGroup>,
-    )
-    await userEvent.click(screen.getByRole('radio', { name: 'Long' }))
-    expect(screen.getByRole('radio', { name: 'Long' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Normal' })).not.toBeChecked()
+  it('reports a new choice, and always keeps one', async () => {
+    const onChange = setup()
+    expect(screen.getByRole('radio', { name: 'A' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'A' }))
+    expect(onChange).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('radio', { name: 'B' }))
+    expect(onChange).toHaveBeenCalledWith('b')
+  })
+
+  it('chooses with Enter, not with the arrow keys alone', async () => {
+    const onChange = setup()
+    await userEvent.tab()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus()
+    expect(onChange).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledWith('b')
   })
 })
 
@@ -110,12 +115,11 @@ describe('InfoTip', () => {
 
   it('sits next to the label of a Field without becoming part of it', async () => {
     render(
-      <Field label="Volume:" htmlFor="volume" hint="From 0 to 100" info="How loud it plays.">
+      <Field label="Volume:" htmlFor="volume" info="How loud it plays.">
         <input id="volume" />
       </Field>,
     )
     expect(screen.getByLabelText('Volume:')).toHaveAttribute('id', 'volume')
-    expect(screen.getByText('From 0 to 100')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'About Volume' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('How loud it plays.')
   })

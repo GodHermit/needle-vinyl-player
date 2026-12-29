@@ -3,6 +3,9 @@ import { Popover as PopoverPrimitive } from 'radix-ui'
 import { cn } from '../../lib/cn'
 import { menuContent } from './styles'
 
+export const Popover = PopoverPrimitive.Root
+export const PopoverTrigger = PopoverPrimitive.Trigger
+
 export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Content>
 
 /** Floating panel with the dropdown-menu look (Portal, z-50, 4px offset). */

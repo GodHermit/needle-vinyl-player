@@ -53,7 +53,7 @@ export type WorkerMessage =
 export type CaptureWarning = 'echo-cancellation' | 'noise-suppression' | 'auto-gain' | 'voice-isolation' | 'mono'
 
 export interface SessionInfo {
-  /** `basic` when the browser has no MediaStreamTrackProcessor. */
+  /** `basic` without a buffer of our own: switched off, or the browser has no MediaStreamTrackProcessor. */
   mode: 'full' | 'basic'
   /** Sample rate of the captured audio; null when a browser in basic mode does not tell. */
   inputRate: number | null

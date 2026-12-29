@@ -100,7 +100,7 @@ export class Player {
   private inputChosen = false
   /** Changes with every Play, Stop and input choice, so an overtaken one can tell. */
   private turn = 0
-  /** Playback is only interrupted to change the input. */
+  /** Playback is only interrupted to change the input, or to switch the buffer on or off. */
   private restarting = false
   private hasAccess = false
   private session: AudioSession | null = null
@@ -188,15 +188,9 @@ export class Player {
     this.current = this.input
     this.inputChosen = true
     this.patch({ inputId: device.connected ? id : null, failure: null })
-
-    const turn = ++this.turn
-    this.restarting ||= isActive(this.state.status)
-    await this.halt()
-    if (turn !== this.turn) return
-    const { restarting } = this
-    this.restarting = false
-    if (this.hasAccess) this.dispatch({ type: 'devices', ready: device.connected, chosen: true })
-    if (restarting) await this.play()
+    await this.restart(() => {
+      if (this.hasAccess) this.dispatch({ type: 'devices', ready: device.connected, chosen: true })
+    })
   }
 
   async selectOutput(id: string): Promise<void> {
@@ -230,9 +224,12 @@ export class Player {
     this.session?.setTone(tone)
   }
 
-  setBuffer(buffer: BufferSize): void {
+  async setBuffer(buffer: BufferSize): Promise<void> {
+    const switched = (buffer === 'off') !== (this.state.buffer === 'off')
     this.patch({ buffer })
-    this.session?.setBuffer(BUFFER_SECONDS[buffer])
+    // With and without a buffer the sound takes different ways through the browser.
+    if (!switched) this.session?.setBuffer(BUFFER_SECONDS[buffer])
+    else if (isActive(this.state.status)) await this.restart()
   }
 
   async play(): Promise<void> {
@@ -291,6 +288,18 @@ export class Player {
     this.turn++
     this.restarting = false
     await this.halt()
+  }
+
+  /** Stops, and plays again if something was playing. */
+  private async restart(whileStopped = () => {}): Promise<void> {
+    const turn = ++this.turn
+    this.restarting ||= isActive(this.state.status)
+    await this.halt()
+    if (turn !== this.turn) return
+    const { restarting } = this
+    this.restarting = false
+    whileStopped()
+    if (restarting) await this.play()
   }
 
   private async halt(): Promise<void> {

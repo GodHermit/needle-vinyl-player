@@ -19,7 +19,7 @@ const QUIET_LEVEL = `−${Math.round(-20 * Math.log10(QUIET_PEAK))} dBFS`
 const FORMATS: [stage: string, format: string][] = [
   ['Turntable to computer', 'Uncompressed PCM over USB, usually 16-bit at 44.1 or 48 kHz'],
   ['Browser to Needle', '32-bit float PCM at the sample rate of the turntable, in blocks of 10 ms'],
-  ['Buffer', `32-bit float stereo; ${Object.values(BUFFER_SECONDS).map(ms).join(', ')}`],
+  ['Buffer', `32-bit float stereo; ${Object.values(BUFFER_SECONDS).map((s) => (s === 0 ? 'off' : ms(s))).join(', ')}`],
   ['Sound and volume', '32-bit float, still at the sample rate of the turntable'],
   ['Needle to output', '32-bit float, converted to the sample rate of the output if that is different'],
   ['Bluetooth', 'Compressed by the system for the way through the air, usually as AAC or SBC'],
@@ -128,7 +128,10 @@ const TOPICS: Topic[] = [
             Move the speaker closer or use a cable. A longer buffer does not help here.
           </li>
         </ul>
-        <p>These numbers are complete only in Chrome on a computer. Other browsers do not let Needle count every gap.</p>
+        <p>
+          These numbers are complete only in Chrome on a computer, with the buffer on. Other browsers do not let Needle
+          count every gap.
+        </p>
       </>
     ),
   },
@@ -174,7 +177,8 @@ const TOPICS: Topic[] = [
         </p>
         <p>
           <strong>Basic mode.</strong> Browsers without MediaStreamTrackProcessor connect the input themselves. They
-          handle the buffer, the clocks and the sample rate, and Needle cannot see how.
+          handle the buffer, the clocks and the sample rate, and Needle cannot see how. With the buffer set to Off,
+          Chrome does the same.
         </p>
       </>
     ),
@@ -217,8 +221,8 @@ const TOPICS: Topic[] = [
             buffer runs empty, {ms(CROSSFADE_SECONDS)} when the buffer is evened out.
           </li>
           <li>
-            <strong>Underruns, overflows and lost blocks</strong> are real gaps. “Show details” counts them, and all
-            three should stay at 0.
+            <strong>Underruns, overflows and lost blocks</strong> are real gaps. “Show details” counts them while
+            the buffer is on, and all three should stay at 0.
           </li>
         </ul>
         <h4>After Needle</h4>

@@ -15,6 +15,7 @@ import { Button, Field, SimpleSelect } from './ui'
 const FIGURE_NAMES = Object.keys(FIGURES) as Figure[]
 
 const BUFFER_NAMES: Record<BufferSize, string> = {
+  off: 'Off',
   tiny: 'Very short',
   short: 'Short',
   normal: 'Normal',
@@ -22,7 +23,7 @@ const BUFFER_NAMES: Record<BufferSize, string> = {
 }
 const BUFFER_OPTIONS = (Object.keys(BUFFER_NAMES) as BufferSize[]).map((size) => ({
   value: size,
-  label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms${size === 'tiny' ? ', may click' : ''})`,
+  label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms${BUFFER_SECONDS[size] < BUFFER_SECONDS.short ? ', may click' : ''})`,
 }))
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -47,14 +48,17 @@ function Buffer() {
             turntable, but the music starts later.
           </p>
           <p>Choose Long if there are underruns. It cannot help with output dropouts.</p>
-          <p>Very short is for trying out. Each underrun is a short gap in the music.</p>
+          <p>
+            Very short and Off are for trying out. With Off only the little that the browser itself
+            keeps is left, and gaps before the output cannot be counted.
+          </p>
         </>
       }
     >
       <SimpleSelect
         id="buffer"
         value={buffer}
-        onValueChange={(size) => player.setBuffer(size as BufferSize)}
+        onValueChange={(size) => void player.setBuffer(size as BufferSize)}
         options={BUFFER_OPTIONS}
         disabled={!player.canSetBuffer}
       />

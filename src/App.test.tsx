@@ -358,6 +358,8 @@ describe('details', () => {
     expect(player.setBuffer).toHaveBeenCalledWith('long')
     change({ buffer: 'tiny' })
     expect(screen.getByRole('combobox', { name: 'Buffer:' })).toHaveTextContent('Very short (100 ms, may click)')
+    change({ buffer: 'off' })
+    expect(screen.getByRole('combobox', { name: 'Buffer:' })).toHaveTextContent('Off (0 ms, may click)')
   })
 
   it('explain basic mode', async () => {

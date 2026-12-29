@@ -270,6 +270,42 @@ describe('choosing devices', () => {
     expect(world.last.options.bufferSeconds).toBe(1.5)
   })
 
+  it('starts again to switch the buffer off or on, but only if it plays', async () => {
+    const world = await playing()
+    const first = world.last
+    await world.player.setBuffer('off')
+    expect(first.closed).toBe(true)
+    expect(world.sessions).toHaveLength(2)
+    expect(world.last.options.bufferSeconds).toBe(0)
+    expect(world.player.state.status).toBe('playing')
+    await world.player.setBuffer('tiny')
+    expect(world.sessions).toHaveLength(3)
+    expect(world.last.options.bufferSeconds).toBe(0.1)
+
+    await world.player.stop()
+    await world.player.setBuffer('off')
+    expect(world.sessions).toHaveLength(3)
+    expect(world.player.state.status).toBe('ready')
+  })
+
+  it('obeys whatever comes right after switching the buffer off', async () => {
+    const world = await playing({ devices: [MIC, USB, LINE_IN, SPEAKERS] })
+    const { player } = world
+    const open = () => world.sessions.filter((s) => !s.closed).map((s) => s.options)
+    await Promise.all([player.setBuffer('off'), player.setBuffer('short'), player.setBuffer('off')])
+    expect(open()).toMatchObject([{ bufferSeconds: 0 }])
+    await Promise.all([player.setBuffer('long'), player.selectInput('line')])
+    expect(open()).toMatchObject([{ bufferSeconds: 1.5, inputId: 'line' }])
+    await Promise.all([player.setBuffer('off'), player.stop()])
+    expect(open()).toEqual([])
+    expect(player.state.status).toBe('ready')
+
+    // Still starting.
+    await Promise.all([player.play(), player.setBuffer('normal')])
+    expect(open()).toMatchObject([{ bufferSeconds: 0.6 }])
+    expect(player.state.status).toBe('playing')
+  })
+
   it('changes the tone at once, keeps it for the next Play, and remembers what was made by hand', async () => {
     const world = await playing()
     expect(world.last.options.tone).toBe(FLAT)

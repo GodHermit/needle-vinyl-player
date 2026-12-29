@@ -40,6 +40,7 @@ export interface SessionOptions {
   /** 0 to 1; 1 leaves the samples untouched. */
   gain: number
   tone: Tone
+  /** 0 leaves the ring buffer out. */
   bufferSeconds: number
 }
 
@@ -55,6 +56,7 @@ export interface AudioSession {
   open: () => Promise<void>
   setGain: (gain: number) => void
   setTone: (tone: Tone) => void
+  /** Between lengths only; to switch the buffer on or off, open another session. */
   setBuffer: (seconds: number) => void
   refreshOutput: () => void
   /** The sound of this moment, for a picture of it; null before it starts. */
@@ -168,7 +170,7 @@ export class Session implements AudioSession {
       track.addEventListener('ended', () => {
         if (!this.closed) this.events.onInputLost()
       })
-      if (hasDirectCapture()) {
+      if (hasDirectCapture() && this.bufferSeconds > 0) {
         const format = await withTimeout(this.startCapture(track), 'input-silent')
         this.assertOpen()
         await this.enqueue(() => this.connectCapture(format))
@@ -284,9 +286,10 @@ export class Session implements AudioSession {
 
   /** Basic mode: the browser moves the audio between the two clocks itself. */
   private async connectStream(track: MediaStreamTrack): Promise<void> {
-    const output = await this.createOutput('pass-through')
-    output.context.createMediaStreamSource(new MediaStream([track])).connect(output.node)
     const { sampleRate, channelCount } = track.getSettings()
+    // Firefox refuses a stream whose rate is not the one it uses for the output.
+    const output = await this.createOutput('pass-through', hasDirectCapture() ? sampleRate : undefined)
+    output.context.createMediaStreamSource(new MediaStream([track])).connect(output.node)
     this.publish(this.describe('basic', output, sampleRate ?? null, channelCount ?? 2))
   }
 
@@ -297,7 +300,9 @@ export class Session implements AudioSession {
       await fadeOut(previous)
       previous.context.close().catch(() => {})
     }
-    const context = new AudioContext({ latencyHint: 'playback', sampleRate })
+    // Without our buffer, 'playback' made Chrome click and keep up to 170 ms itself; this keeps about 25 ms.
+    const latencyHint = this.bufferSeconds > 0 ? 'playback' : 'interactive'
+    const context = new AudioContext({ latencyHint, sampleRate })
     try {
       // Before anything is connected: if the chosen output is gone, nothing may reach another one.
       await this.applySink(context)

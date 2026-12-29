@@ -120,6 +120,23 @@ test('changes the sound with a preset, and leaves every sample alone when flat',
   await expect.poll(compare).toEqual({ sound: true, same: true })
 })
 
+test('plays without a buffer, and with one again', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Show details' }).click()
+  const figure = (name: string) => page.locator(`[data-figure="${name}"]`)
+  const choose = async (name: RegExp) => {
+    await page.getByRole('combobox', { name: 'Buffer:' }).click()
+    await page.getByRole('option', { name }).click()
+  }
+  await choose(/^Off/)
+  await expect(figure('fill')).toHaveText('managed by the browser')
+  await expect(figure('level')).toHaveText(/^-6\.\d dB \/ -12\.\d dB$/)
+  await expect(page.getByText('Playing.')).toBeVisible()
+  await choose(/^Short/)
+  await expect(figure('fill')).toHaveText(/^[23]\d\d ms$/)
+  await expect(figure('level')).toHaveText(/^-6\.\d dB \/ -12\.\d dB$/)
+})
+
 test('draws the sound as a line that follows its handles', async ({ page }) => {
   await start(page)
   await page.getByRole('button', { name: 'Adjust' }).click()

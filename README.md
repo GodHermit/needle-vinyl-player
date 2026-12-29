@@ -60,7 +60,7 @@ In Chrome, use the install button in the address bar. In Safari on a Mac, use **
 turntable → MediaStreamTrackProcessor → worker → AudioWorklet with a ring buffer → sound → volume → output
 ```
 
-- The turntable and the output each run on their own clock, so one is always slightly faster. The **ring buffer** (300, 600 or 1500 ms, or 100 ms for trying out) takes up the difference. It is moved back to its middle only in quiet moments, such as the pause between two songs.
+- The turntable and the output each run on their own clock, so one is always slightly faster. The **ring buffer** (300, 600 or 1500 ms; 100 ms is for trying out) takes up the difference. It is moved back to its middle only in quiet moments, such as the pause between two songs. It can also be switched off; then the browser takes up the difference by itself.
 - The sound is read in a **worker**, so a busy page does not lose any of it.
 - **Flat** goes around the filters, so nothing is calculated that could change it.
 - Browsers give the play/pause key only to pages that play a media file. A short silent file loops next to the music for that.

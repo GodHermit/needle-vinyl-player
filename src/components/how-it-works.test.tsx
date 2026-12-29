@@ -29,7 +29,7 @@ describe('HowItWorks', () => {
     const user = userEvent.setup()
     render(<HowItWorks />)
     await user.click(screen.getByRole('button', { name: 'In depth: formats and the path of the sound' }))
-    expect(screen.getByRole('row', { name: /^Buffer 32-bit float stereo; 100 ms, 300 ms, 600 ms, 1500 ms$/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /^Buffer 32-bit float stereo; off, 100 ms, 300 ms, 600 ms, 1500 ms$/ })).toBeInTheDocument()
     expect(screen.getByText(/below −50 dBFS for at least 2 seconds/)).toHaveTextContent('a crossfade of 10 ms')
     expect(screen.getByText(/10 peaking filters in a row, from 55 Hz to 12 kHz, each up to ±12 dB/)).toBeInTheDocument()
 

@@ -5,6 +5,7 @@ import { PageFooter } from './components/page-footer'
 import { PageHeader } from './components/page-header'
 import { PlayerPanel } from './components/player-panel'
 import { Kbd } from './components/ui'
+import { UpdateNotice } from './components/update-notice'
 import { useSpaceKey } from './components/use-space-key'
 
 /** Bootstrap `.container`, without its widest steps: 540/720/960/1040px. */
@@ -26,6 +27,7 @@ export default function App() {
         <Details className="mt-8" />
       </main>
       <PageFooter />
+      <UpdateNotice />
     </div>
   )
 }

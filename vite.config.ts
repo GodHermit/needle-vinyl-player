@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 /**
  * Content-Security-Policy of the built app: everything comes from this site.
@@ -38,8 +39,21 @@ function contentSecurityPolicy(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/needle/',
-  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+  base: '/vinyl-player/',
+  plugins: [
+    react(),
+    tailwindcss(),
+    contentSecurityPolicy(),
+    // Only builds src/sw.ts with the list of files to store. The page registers it in src/state/updates.ts.
+    VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      manifest: false,
+      injectRegister: false,
+      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,flac,svg,ico,webmanifest}'] },
+    }),
+  ],
   // Never inline assets as data: URLs; the policy above would block fonts and worklets.
   build: { assetsInlineLimit: 0 },
   test: {

@@ -1,0 +1,93 @@
+# Needle
+
+Plays a USB turntable through any output of your computer: headphones, speakers or Bluetooth. It runs in the browser, can be installed as an app and works without internet.
+
+**[Open Needle](https://projects.olehproidakov.com/vinyl-player/)**
+
+![Needle playing a record: the turntable and sound menus, the live equalizer with the sound drawn as a line, the Stop button and the volume](docs/screenshots/player.png)
+
+Needle only listens. It does not record, has no accounts, and sends nothing over the internet.
+
+## Before the first record
+
+You need a turntable with a USB output and, for the cleanest sound, Chrome on a computer.
+
+1. Connect the turntable by USB. If it has a PHONO/LINE switch, set it to **LINE**.
+2. Open Needle and press **Allow audio input**. The browser calls every audio input a microphone, so that is the word in its question.
+3. Choose the turntable and an output, put a record on and press **Play**.
+
+Two settings on a Mac are worth checking once:
+
+- **Same sample rate.** Open **Audio MIDI Setup** and give the turntable and the output the same format, for example 48,000 Hz. The sound then does not need to be converted on its way. Some Bluetooth devices only offer 44,100 Hz; that works too.
+- **Microphone mode.** While Needle plays, open the microphone menu in the menu bar and choose **Standard**. *Voice Isolation* treats music as noise and removes parts of it.
+
+## Using it
+
+| Control | What it does |
+| --- | --- |
+| **Play / Stop** | Also on the space bar, the play/pause key and the buttons of headphones. |
+| **Play through** | Switches the output, even while a record plays. The pencil gives an output its own name and icon. |
+| **Sound** | Presets, or your own sound: **Adjust** draws it as a line with ten points over the live bars. **Reset** goes back to Flat. |
+| **Volume** | Volume of Needle only. |
+| **Show details** | Levels, sample rates, the buffer and a count of everything that could be heard as a click. |
+
+With the **Flat** sound at 100% volume, Needle does not change a single sample. Presets that raise something make everything quieter by the same amount, so that loud music does not distort.
+
+### Install it
+
+In Chrome, use the install button in the address bar. In Safari on a Mac, use **File → Add to Dock**. After one visit, Needle opens without internet. When there is a new version, it says **Update ready** and waits for your click. It never reloads while a record plays.
+
+### If something is wrong
+
+| What you notice | What to try |
+| --- | --- |
+| Very quiet, thin sound | Set the switch on the turntable to **LINE**. |
+| Dull or pumping sound | Set the macOS microphone mode to **Standard**. |
+| Clicks, and **underruns** in the details | Choose the **Long** buffer in the details. |
+| Clicks, and **output dropouts** in the details | The output itself loses sound. Move a Bluetooth speaker closer, or use a cable. The buffer cannot help here. |
+| No turntable in the list | Unplug it, plug it in again and check that the browser may use the microphone. |
+
+### Browsers
+
+| Browser | What works |
+| --- | --- |
+| Chrome on a computer | Everything. This is what Needle is made for. |
+| Safari, Firefox | **Basic mode**: the browser manages the buffer itself. Small gaps are possible and cannot be counted. |
+
+## How it works
+
+```text
+turntable → MediaStreamTrackProcessor → worker → AudioWorklet with a ring buffer → sound → volume → output
+```
+
+- The turntable and the output each run on their own clock, so one is always slightly faster. The **ring buffer** (300, 600 or 1500 ms) takes up the difference. It is moved back to its middle only in quiet moments, such as the pause between two songs.
+- The sound is read in a **worker**, so a busy page does not lose any of it.
+- **Flat** goes around the filters, so nothing is calculated that could change it.
+- Browsers give the play/pause key only to pages that play a media file. A short silent file loops next to the music for that.
+- [Workbox](https://developer.chrome.com/docs/workbox) stores the app in the browser ([`src/sw.ts`](src/sw.ts)).
+
+```text
+src/
+  lib/audio/      capture, buffer, sound and devices; no React in here
+  state/          what the interface shows, what is saved, updates
+  components/     the interface; ui/ has the shared controls
+  sw.ts           service worker for use without internet
+e2e/              tests in a real Chrome with a simulated turntable
+```
+
+Made with React 19, TypeScript, Vite, Tailwind CSS, Radix UI, zustand and Workbox.
+
+## Development
+
+```sh
+yarn install
+yarn dev          # http://localhost:5173/vinyl-player/
+yarn test         # unit and component tests
+yarn test:e2e     # builds the app and tests it in Chrome, which must be installed
+yarn lint
+yarn typecheck
+yarn build        # into dist/
+yarn preview      # serves dist/, including use without internet
+```
+
+The app is published to GitHub Pages by [`deploy.yml`](.github/workflows/deploy.yml) with every release, or by hand from the Actions tab. The path `/vinyl-player/` is the `base` in [`vite.config.ts`](vite.config.ts). The full address is also in [`index.html`](index.html) and [`public/sitemap.xml`](public/sitemap.xml).

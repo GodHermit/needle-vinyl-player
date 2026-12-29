@@ -4,9 +4,13 @@ import '@fontsource-variable/nunito/wght.css'
 import './index.css'
 import App from './App.tsx'
 import { player } from './state'
+import { connectUpdates } from './state/updates'
 
 // Lists the devices if access was granted on an earlier visit. Never asks and never plays.
 void player.init()
+
+// The dev server has nothing to store.
+if (import.meta.env.PROD) connectUpdates()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

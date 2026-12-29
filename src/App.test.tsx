@@ -356,6 +356,8 @@ describe('details', () => {
     act(() => screen.getByRole('combobox', { name: 'Buffer:' }).focus())
     await userEvent.keyboard('{Enter}{ArrowDown}{Enter}')
     expect(player.setBuffer).toHaveBeenCalledWith('long')
+    change({ buffer: 'tiny' })
+    expect(screen.getByRole('combobox', { name: 'Buffer:' })).toHaveTextContent('Very short (100 ms, may click)')
   })
 
   it('explain basic mode', async () => {

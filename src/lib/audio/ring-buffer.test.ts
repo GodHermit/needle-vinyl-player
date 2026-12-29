@@ -283,10 +283,8 @@ describe('RingBuffer', () => {
     expect(buffer.fill).toBe(0.3 * RATE - BLOCK)
   })
 
-  const sizes = Object.keys(BUFFER_SECONDS) as BufferSize[]
-  const drifts = sizes.flatMap((size) => [100, -100].map((ppm) => [size, ppm] as const))
-
-  it.each(drifts)('with the %s buffer survives a 25-minute side, clocks %d ppm apart', (size, ppm) => {
+  /** A 25-minute side without a quiet moment, written and read by clocks that are `ppm` apart. */
+  function playSide(size: BufferSize, ppm: number) {
     const rate = 44100
     const buffer = new RingBuffer(rate, BUFFER_SECONDS[size])
     const chunk = new Float32Array(441 * 2).fill(0.5)
@@ -302,10 +300,24 @@ describe('RingBuffer', () => {
       }
       buffer.read(left, right)
     }
+    return { buffer, driftMs: ((buffer.fill - buffer.target) / rate) * 1000 }
+  }
+
+  const sizes: BufferSize[] = ['short', 'normal', 'long']
+  const drifts = sizes.flatMap((size) => [100, -100].map((ppm) => [size, ppm] as const))
+
+  it.each(drifts)('with the %s buffer survives a 25-minute side, clocks %d ppm apart', (size, ppm) => {
+    const { buffer, driftMs } = playSide(size, ppm)
     expect([buffer.underruns, buffer.overflows, buffer.recentres]).toEqual([0, 0, 0])
-    const driftMs = ((buffer.fill - buffer.target) / rate) * 1000
     expect(Math.sign(driftMs)).toBe(Math.sign(ppm))
     expect(Math.abs(driftMs)).toBeGreaterThan(130)
     expect(Math.abs(driftMs)).toBeLessThan(170)
+  }, 60_000)
+
+  it('with the tiny buffer runs empty once if the turntable is slower, and goes on', () => {
+    const { buffer } = playSide('tiny', -100)
+    expect([buffer.underruns, buffer.overflows]).toEqual([1, 0])
+    expect(buffer.buffering).toBe(false)
+    expect(playSide('tiny', 100).buffer.underruns).toBe(0)
   }, 60_000)
 })

@@ -14,10 +14,15 @@ import { Button, Field, SimpleSelect } from './ui'
 
 const FIGURE_NAMES = Object.keys(FIGURES) as Figure[]
 
-const BUFFER_NAMES: Record<BufferSize, string> = { short: 'Short', normal: 'Normal', long: 'Long' }
+const BUFFER_NAMES: Record<BufferSize, string> = {
+  tiny: 'Very short',
+  short: 'Short',
+  normal: 'Normal',
+  long: 'Long',
+}
 const BUFFER_OPTIONS = (Object.keys(BUFFER_NAMES) as BufferSize[]).map((size) => ({
   value: size,
-  label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms)`,
+  label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms${size === 'tiny' ? ', may click' : ''})`,
 }))
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -42,6 +47,7 @@ function Buffer() {
             turntable, but the music starts later.
           </p>
           <p>Choose Long if there are underruns. It cannot help with output dropouts.</p>
+          <p>Very short is for trying out. Each underrun is a short gap in the music.</p>
         </>
       }
     >

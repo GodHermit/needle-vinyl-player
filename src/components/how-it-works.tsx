@@ -19,7 +19,7 @@ const QUIET_LEVEL = `−${Math.round(-20 * Math.log10(QUIET_PEAK))} dBFS`
 const FORMATS: [stage: string, format: string][] = [
   ['Turntable to computer', 'Uncompressed PCM over USB, usually 16-bit at 44.1 or 48 kHz'],
   ['Browser to Needle', '32-bit float PCM at the sample rate of the turntable, in blocks of 10 ms'],
-  ['Buffer', `32-bit float stereo; ${ms(BUFFER_SECONDS.short)}, ${ms(BUFFER_SECONDS.normal)} or ${ms(BUFFER_SECONDS.long)}`],
+  ['Buffer', `32-bit float stereo; ${Object.values(BUFFER_SECONDS).map(ms).join(', ')}`],
   ['Sound and volume', '32-bit float, still at the sample rate of the turntable'],
   ['Needle to output', '32-bit float, converted to the sample rate of the output if that is different'],
   ['Bluetooth', 'Compressed by the system for the way through the air, usually as AAC or SBC'],

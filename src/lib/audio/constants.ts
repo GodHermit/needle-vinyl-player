@@ -1,8 +1,9 @@
 /**
  * How full the ring buffer is when sound starts. With a Bluetooth speaker the fill dipped by up to
- * 350 ms, and the clocks may drift 150 ms over a record side: more than Short is made for.
+ * 350 ms, and the clocks may drift 150 ms over a record side: more than Short is made for. Tiny is
+ * for trying out how little delay is possible.
  */
-export const BUFFER_SECONDS = { short: 0.3, normal: 0.6, long: 1.5 } as const
+export const BUFFER_SECONDS = { tiny: 0.1, short: 0.3, normal: 0.6, long: 1.5 } as const
 
 export type BufferSize = keyof typeof BUFFER_SECONDS
 

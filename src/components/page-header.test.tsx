@@ -38,7 +38,7 @@ describe('PageFooter', () => {
     expect(screen.getByRole('img', { name: 'love' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Oleh Proidakov' })).toHaveAttribute(
       'href',
-      'https://olehproidakov.pp.ua',
+      'https://olehproidakov.com',
     )
   })
 })

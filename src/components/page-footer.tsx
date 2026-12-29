@@ -14,7 +14,7 @@ export function PageFooter({ className, ...props }: PageFooterProps) {
         </span>{' '}
         by{' '}
         <a
-          href="https://olehproidakov.pp.ua"
+          href="https://olehproidakov.com"
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-sm outline-none focus-visible:decoration-2"

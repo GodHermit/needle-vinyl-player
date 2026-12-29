@@ -19,6 +19,8 @@ export const TONE_PRESETS = {
   bright: [0, 0, 0, 0, 0, 1, 2, 3, 4, 5],
   crackle: [0, 0, 0, 0, 0, 0, 0, -2, -5, -8],
   low: [5, 4, 2, 1, 0, 0, 0, 1, 2, 4],
+  // Like a good small speaker: rich upper bass, the middle in front, little at either end.
+  author: [-4, 1, 2, 1, 1, 2, 2, 1, 0, -3],
 } satisfies Record<string, Tone>
 
 export type TonePreset = keyof typeof TONE_PRESETS

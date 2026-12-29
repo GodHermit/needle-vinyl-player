@@ -4,13 +4,13 @@ import { player } from '../state'
 
 /**
  * Controls (and anything inside a menu or popover) keep the Space key for themselves.
- * Not the volume slider: Space does nothing there, and it keeps the focus after a drag.
+ * Not the sliders: Space does nothing there, and they keep the focus after a drag.
  */
 const CONTROLS =
   'a, button, input, select, textarea, [contenteditable], [role=listbox], [role=dialog]'
 
-/** Pressing the output in use again does nothing, and a click leaves the focus there. */
-const CHOSEN_OUTPUT = 'main [role=radio][aria-checked=true]'
+/** Pressing the output or preset in use again does nothing, and a click leaves the focus there. */
+const CHOSEN = 'main [role=radio][aria-checked=true]'
 
 /** Space plays and stops, unless a control has the focus. */
 export function useSpaceKey(): void {
@@ -18,7 +18,7 @@ export function useSpaceKey(): void {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== ' ' || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-      if (event.target instanceof Element && event.target.closest(CONTROLS) && !event.target.matches(CHOSEN_OUTPUT)) return
+      if (event.target instanceof Element && event.target.closest(CONTROLS) && !event.target.matches(CHOSEN)) return
       // Otherwise the page scrolls.
       event.preventDefault()
       if (event.repeat) return

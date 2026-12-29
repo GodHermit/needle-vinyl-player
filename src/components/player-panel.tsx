@@ -99,7 +99,7 @@ function Volume() {
       <span className="flex items-center gap-1">
         Volume:
         <InfoTip label="Volume">
-          At 100% Needle leaves the sound exactly as loud as it came in. For the best quality, keep
+          At 100%, and with the Flat sound, the music stays exactly as loud as it came in. For the best quality, keep
           it there and use the volume of your headphones or speakers.
         </InfoTip>
       </span>

@@ -2,6 +2,9 @@ import { CAPTURE_QUEUE_BLOCKS, GAIN_RAMP_SECONDS } from './constants'
 import workletUrl from './output.worklet.ts?worker&url'
 import { SpectrumTap } from './spectrum'
 import type { Spectrum } from './spectrum'
+import { ramp } from './tone'
+import type { Tone } from './tone'
+import { ToneControl } from './tone-control'
 import type {
   CaptureWarning,
   OutputOptions,
@@ -36,6 +39,7 @@ export interface SessionOptions {
   sinkId: string
   /** 0 to 1; 1 leaves the samples untouched. */
   gain: number
+  tone: Tone
   bufferSeconds: number
 }
 
@@ -50,6 +54,7 @@ export interface SessionEvents {
 export interface AudioSession {
   open: () => Promise<void>
   setGain: (gain: number) => void
+  setTone: (tone: Tone) => void
   setBuffer: (seconds: number) => void
   refreshOutput: () => void
   /** The sound of this moment, for a picture of it; null before it starts. */
@@ -114,10 +119,11 @@ interface Format {
   channels: number
 }
 
-/** The audio thread, the volume and the output: everything that runs at one sample rate. */
+/** The audio thread, the tone, the volume and the output: everything that runs at one sample rate. */
 interface Output {
   context: AudioContext
   node: AudioWorkletNode
+  tone: ToneControl
   gain: GainNode
   tap: SpectrumTap
 }
@@ -128,6 +134,7 @@ export class Session implements AudioSession {
   private readonly inputId: string
   private sinkId: string
   private volume: number
+  private tone: Tone
   private bufferSeconds: number
 
   private stream: MediaStream | null = null
@@ -145,6 +152,7 @@ export class Session implements AudioSession {
     this.inputId = options.inputId
     this.sinkId = options.sinkId
     this.volume = options.gain
+    this.tone = options.tone
     this.bufferSeconds = options.bufferSeconds
     this.events = events
   }
@@ -177,7 +185,12 @@ export class Session implements AudioSession {
 
   setGain(gain: number): void {
     this.volume = gain
-    if (this.output && !this.switching) ramp(this.output, gain)
+    if (this.output && !this.switching) fadeTo(this.output, gain)
+  }
+
+  setTone(tone: Tone): void {
+    this.tone = tone
+    this.output?.tone.set(tone)
   }
 
   /** Has no effect in basic mode, where the browser manages the buffer. */
@@ -203,7 +216,7 @@ export class Session implements AudioSession {
       }
       if (this.closed) return
       this.command({ type: 'release' })
-      ramp(output, this.volume)
+      fadeTo(output, this.volume)
       this.refreshOutput()
     })
   }
@@ -309,10 +322,11 @@ export class Session implements AudioSession {
       })
     }
     const gain = new GainNode(context, { gain: 0 })
-    node.connect(gain).connect(context.destination)
-    const output = { context, node, gain, tap: new SpectrumTap(context, node) }
+    const tone = new ToneControl(context, node, this.tone)
+    tone.output.connect(gain).connect(context.destination)
+    const output = { context, node, tone, gain, tap: new SpectrumTap(context, tone.output) }
     this.output = output
-    ramp(output, this.volume)
+    fadeTo(output, this.volume)
     return output
   }
 
@@ -378,18 +392,13 @@ export function asFailure(error: unknown): AudioFailure {
 }
 
 /** Ends exactly on `value`, so a gain of 1 really is 1 and leaves the samples alone. */
-function ramp({ context, gain }: Output, value: number): void {
-  const now = context.currentTime
-  gain.gain.cancelScheduledValues(now)
-  gain.gain.setValueAtTime(gain.gain.value, now)
-  gain.gain.linearRampToValueAtTime(value, now + GAIN_RAMP_SECONDS)
-}
+const fadeTo = ({ context, gain }: Output, value: number) => ramp(context, gain.gain, value, GAIN_RAMP_SECONDS)
 
 /** Waits for the ramp, plus the time already-mixed audio needs to leave the browser. */
 async function fadeOut(output: Output): Promise<void> {
   const { context } = output
   if (context.state !== 'running') return
-  ramp(output, 0)
+  fadeTo(output, 0)
   await wait(GAIN_RAMP_SECONDS + Math.min(0.5, context.baseLatency + (context.outputLatency || 0)))
 }
 

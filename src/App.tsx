@@ -4,6 +4,7 @@ import { Outputs } from './components/outputs'
 import { PageFooter } from './components/page-footer'
 import { PageHeader } from './components/page-header'
 import { PlayerPanel } from './components/player-panel'
+import { Sound } from './components/sound'
 import { Kbd } from './components/ui'
 import { useSpaceKey } from './components/use-space-key'
 
@@ -23,6 +24,7 @@ export default function App() {
           <Kbd>Space</Kbd> or the play/pause key plays and stops
         </p>
         <Outputs className="mt-6" />
+        <Sound className="mt-6" />
         <Details className="mt-8" />
       </main>
       <PageFooter />

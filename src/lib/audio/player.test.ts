@@ -4,6 +4,8 @@ import { Player, volumeToGain } from './player'
 import type { Settings } from './player'
 import { AudioFailure } from './session'
 import type { SessionEvents, SessionOptions } from './session'
+import { FLAT, TONE_PRESETS } from './tone'
+import type { Tone } from './tone'
 import type { Report } from './types'
 
 const info = (kind: MediaDeviceKind, deviceId: string, label: string): DeviceInfo => ({ kind, deviceId, label })
@@ -13,7 +15,7 @@ const MIC = info('audioinput', 'mic', 'MacBook Pro Microphone (Built-in)')
 const PODS = info('audiooutput', 'pods', 'AirPods Pro (Bluetooth)')
 const SPEAKERS = info('audiooutput', 'speakers', 'MacBook Pro Speakers (Built-in)')
 
-const NOTHING: Settings = { input: null, output: null, volume: 100, buffer: 'normal' }
+const NOTHING: Settings = { input: null, output: null, volume: 100, tone: FLAT, customTone: null, buffer: 'normal' }
 
 class FakeSession {
   gain: number
@@ -32,6 +34,10 @@ class FakeSession {
   open = () => this.openResult
   setGain = (gain: number) => {
     this.gain = gain
+  }
+  tone: Tone = FLAT
+  setTone = (tone: Tone) => {
+    this.tone = tone
   }
   bufferSeconds = 0
   setBuffer = (seconds: number) => {
@@ -188,7 +194,7 @@ describe('access', () => {
 
   it('never starts by itself, even with everything remembered', async () => {
     const world = setup({
-      settings: { input: { id: 'usb', label: USB.label }, output: { id: 'pods', label: PODS.label }, volume: 40, buffer: 'long' },
+      settings: { ...NOTHING, input: { id: 'usb', label: USB.label }, output: { id: 'pods', label: PODS.label }, volume: 40, buffer: 'long' },
     })
     await world.player.init()
     expect(world.player.state).toMatchObject({ status: 'ready', inputId: 'usb', outputId: 'pods', volume: 40, buffer: 'long' })
@@ -262,6 +268,19 @@ describe('choosing devices', () => {
     await world.player.stop()
     await world.player.play()
     expect(world.last.options.bufferSeconds).toBe(1.5)
+  })
+
+  it('changes the tone at once, keeps it for the next Play, and remembers what was made by hand', async () => {
+    const world = await playing()
+    expect(world.last.options.tone).toBe(FLAT)
+    const own = [1, 2, 3, 0, 0, 0]
+    world.player.setTone(own)
+    expect(world.last.tone).toBe(own)
+    world.player.setTone(TONE_PRESETS.warm)
+    expect(world.player.settings).toMatchObject({ tone: TONE_PRESETS.warm, customTone: own })
+    await world.player.stop()
+    await world.player.play()
+    expect(world.last.options.tone).toBe(TONE_PRESETS.warm)
   })
 
   it('leaves samples untouched at 100 % volume', async () => {

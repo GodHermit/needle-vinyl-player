@@ -1,5 +1,23 @@
 /// <reference lib="dom" />
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/** Allows the input, chooses it and presses Play. */
+async function start(page: Page) {
+  await page.goto('./')
+  const allow = page.getByRole('button', { name: 'Allow audio input' })
+  await expect(allow.or(page.getByRole('button', { name: 'Play', exact: true }))).toBeVisible()
+  if (await allow.isVisible()) await allow.click()
+
+  // Chrome's fake inputs are not turntables, so none may be preselected.
+  await expect(page.getByText(/^No turntable found/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled()
+  await page.getByRole('combobox', { name: 'Turntable:' }).click()
+  await page.getByRole('option').first().click()
+
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByText('Playing.')).toBeVisible()
+}
 
 test('plays the input, shows its levels and stops', async ({ page }) => {
   const problems: string[] = []
@@ -37,19 +55,7 @@ test('plays the input, shows its levels and stops', async ({ page }) => {
       })),
     )
 
-  await page.goto('./')
-  const allow = page.getByRole('button', { name: 'Allow audio input' })
-  await expect(allow.or(page.getByRole('button', { name: 'Play', exact: true }))).toBeVisible()
-  if (await allow.isVisible()) await allow.click()
-
-  // Chrome's fake inputs are not turntables, so none may be preselected.
-  await expect(page.getByText(/^No turntable found/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled()
-  await page.getByRole('combobox', { name: 'Turntable:' }).click()
-  await page.getByRole('option').first().click()
-
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect(page.getByText('Playing.')).toBeVisible()
+  await start(page)
 
   // The data is hidden until asked for.
   const figure = (name: string) => page.locator(`[data-figure="${name}"]`)
@@ -58,9 +64,12 @@ test('plays the input, shows its levels and stops', async ({ page }) => {
   await expect(figure('level')).toHaveText(/^-6\.\d dB \/ -12\.\d dB$/)
   await expect(figure('time')).toHaveText('00:05', { timeout: 10_000 })
 
-  // Another output with one click, and a longer buffer, both while playing.
-  await page.getByRole('radio').last().click()
-  await expect(page.getByRole('radio').last()).toBeChecked()
+  // Another output and another sound with one click each, and a longer buffer, all while playing.
+  const output = page.getByRole('radiogroup', { name: 'Play through:' }).getByRole('radio').last()
+  await output.click()
+  await expect(output).toBeChecked()
+  await page.getByRole('radio', { name: 'More bass' }).click()
+  await expect(page.getByRole('radio', { name: 'More bass' })).toBeChecked()
   await page.getByRole('combobox', { name: 'Buffer:' }).click()
   await page.getByRole('option', { name: 'Long' }).click()
   await expect(figure('fill')).toHaveText(/^1[45]\d\d ms$/, { timeout: 10_000 })
@@ -77,4 +86,47 @@ test('plays the input, shows its levels and stops', async ({ page }) => {
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByText(/^Ready/)).toBeVisible()
   expect(problems).toEqual([])
+})
+
+test('changes the sound with a preset, and leaves every sample alone when flat', async ({ page }) => {
+  // Watches the sound as it leaves the audio thread and as it reaches the output.
+  await page.addInitScript(() => {
+    type Connect = (this: AudioNode, to: AudioNode, ...channels: number[]) => AudioNode
+    const connect = AudioNode.prototype.connect as Connect
+    const watch = (node: AudioNode) => {
+      const analyser = new AnalyserNode(node.context, { fftSize: 32768 })
+      connect.call(node, analyser)
+      return analyser
+    }
+    let before: AnalyserNode | null = null
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode, ...channels: number[]) {
+      if (this instanceof AudioWorkletNode) before ??= watch(this)
+      if (to instanceof AudioDestinationNode) {
+        const after = watch(this)
+        const context = this.context as AudioContext
+        const compare = async () => {
+          // Both must have heard the same moment.
+          await context.suspend()
+          const [a, b] = [before!, after].map((analyser) => {
+            const samples = new Float32Array(analyser.fftSize)
+            analyser.getFloatTimeDomainData(samples)
+            return samples
+          })
+          await context.resume()
+          return { sound: a.some((sample) => sample !== 0), same: a.every((sample, i) => sample === b[i]) }
+        }
+        Object.assign(window, { compare })
+      }
+      return connect.call(this, to, ...channels)
+    } as typeof AudioNode.prototype.connect
+  })
+  const compare = () => page.evaluate(() => (window as unknown as { compare: () => Promise<object> }).compare())
+  const choose = (name: string) => page.getByRole('radio', { name }).click()
+
+  await start(page)
+  await expect.poll(compare).toEqual({ sound: true, same: true })
+  await choose('More bass')
+  await expect.poll(compare).toEqual({ sound: true, same: false })
+  await choose('Flat')
+  await expect.poll(compare).toEqual({ sound: true, same: true })
 })

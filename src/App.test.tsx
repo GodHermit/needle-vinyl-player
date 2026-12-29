@@ -6,6 +6,7 @@ import App from './App'
 import type { PlayerState } from './lib/audio/player'
 import type { Report } from './lib/audio/types'
 import { SessionLog } from './lib/audio/session-log'
+import { FLAT, TONE_PRESETS } from './lib/audio/tone'
 import { player as realPlayer, usePlayer } from './state'
 import { useLooks } from './state/looks'
 
@@ -27,6 +28,7 @@ vi.mock('./state', async () => {
       selectOutput: vi.fn(),
       readSpectrum: () => null,
       setVolume: vi.fn(),
+      setTone: vi.fn(),
       setBuffer: vi.fn(),
       play: vi.fn(),
       stop: vi.fn(),
@@ -60,6 +62,8 @@ const READY: PlayerState = {
   outputId: 'default',
   systemOutput: 'MacBook Pro Speakers (Built-in)',
   volume: 80,
+  tone: FLAT,
+  customTone: null,
   buffer: 'normal',
   outputUnstable: false,
   info: null,
@@ -217,6 +221,44 @@ describe('outputs', () => {
   })
 })
 
+describe('sound', () => {
+  const presets = () => within(screen.getByRole('radiogroup', { name: 'Sound:' }))
+
+  it('changes with one click on a preset', async () => {
+    render(<App />)
+    expect(presets().getByRole('radio', { name: 'Flat' })).toBeChecked()
+    expect(presets().getByRole('radio', { name: 'Custom' })).toBeDisabled()
+    await userEvent.click(presets().getByRole('radio', { name: 'Warm' }))
+    expect(player.setTone).toHaveBeenCalledWith(TONE_PRESETS.warm)
+  })
+
+  it('is adjusted band by band, starting from the preset, and reset', async () => {
+    change({ tone: TONE_PRESETS.warm })
+    render(<App />)
+    expect(screen.queryByRole('slider', { name: '60 Hz' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }))
+    const treble = screen.getByRole('slider', { name: '13 kHz' })
+    expect(treble).toHaveAttribute('aria-valuetext', '−3 dB')
+    act(() => treble.focus())
+    await userEvent.keyboard('{ArrowUp}')
+    expect(player.setTone).toHaveBeenLastCalledWith([3, 3, 1, 0, -2, -2])
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(player.setTone).toHaveBeenLastCalledWith(FLAT)
+    change({ tone: FLAT })
+    expect(screen.getByRole('button', { name: 'Reset' })).toHaveFocus()
+  })
+
+  it('offers what was made by hand next to the presets', async () => {
+    const own = [1, 2, 3, 0, 0, 0]
+    change({ tone: own, customTone: own })
+    render(<App />)
+    expect(presets().getByRole('radio', { name: 'Custom' })).toBeChecked()
+    change({ tone: FLAT })
+    await userEvent.click(presets().getByRole('radio', { name: 'Custom' }))
+    expect(player.setTone).toHaveBeenCalledWith(own)
+  })
+})
+
 describe('name and icon of an output', () => {
   const edit = (name: string) => userEvent.click(screen.getByRole('button', { name: `Change name and icon of ${name}` }))
 
@@ -251,7 +293,7 @@ describe('name and icon of an output', () => {
   it('lets Shift+Tab pass through the outputs', async () => {
     change({ outputs: READY.outputs.map((output) => ({ ...output, connected: true })), outputId: 'airpods' })
     render(<App />)
-    act(() => screen.getByRole('button', { name: 'Show details' }).focus())
+    act(() => screen.getByRole('button', { name: 'About Sound' }).focus())
     const visited: (string | null)[] = []
     for (let i = 0; i < 5; i++) {
       await userEvent.tab({ shift: true })

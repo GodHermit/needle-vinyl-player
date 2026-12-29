@@ -7,6 +7,7 @@ export const TONE_FILE = fileURLToPath(new URL('./test-results/tone.wav', import
 
 export default defineConfig({
   testDir: 'e2e',
+  fullyParallel: true,
   outputDir: 'test-results/run',
   globalSetup: './e2e/tone.ts',
   timeout: 40_000,

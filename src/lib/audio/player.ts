@@ -18,6 +18,8 @@ import type { Spectrum } from './spectrum'
 import { SignalMonitor } from './signal-monitor'
 import { canStop, isActive, nextStatus } from './status'
 import type { Status, StatusEvent } from './status'
+import { presetOf } from './tone'
+import type { Tone } from './tone'
 import type { Report, SessionInfo } from './types'
 
 export interface Settings {
@@ -26,6 +28,9 @@ export interface Settings {
   output: RememberedDevice | null
   /** 0 to 100. */
   volume: number
+  tone: Tone
+  /** The last tone the user made without a preset. */
+  customTone: Tone | null
   buffer: BufferSize
 }
 
@@ -41,6 +46,8 @@ export interface PlayerState {
   /** What "System default" means right now, when the browser tells. */
   systemOutput: string | null
   volume: number
+  tone: Tone
+  customTone: Tone | null
   buffer: BufferSize
   /** The output has cut out several times within the last minute. */
   outputUnstable: boolean
@@ -124,6 +131,8 @@ export class Player {
       outputId: SYSTEM_DEFAULT,
       systemOutput: null,
       volume: settings.volume,
+      tone: settings.tone,
+      customTone: settings.customTone,
       buffer: settings.buffer,
       outputUnstable: false,
       info: null,
@@ -131,8 +140,8 @@ export class Player {
   }
 
   get settings(): Settings {
-    const { volume, buffer } = this.state
-    return { input: this.input, output: this.output, volume, buffer }
+    const { volume, tone, customTone, buffer } = this.state
+    return { input: this.input, output: this.output, volume, tone, customTone, buffer }
   }
 
   onState(listener: (state: PlayerState) => void): () => void {
@@ -216,6 +225,11 @@ export class Player {
     this.session?.setGain(volumeToGain(volume))
   }
 
+  setTone(tone: Tone): void {
+    this.patch({ tone, customTone: presetOf(tone) ? this.state.customTone : tone })
+    this.session?.setTone(tone)
+  }
+
   setBuffer(buffer: BufferSize): void {
     this.patch({ buffer })
     this.session?.setBuffer(BUFFER_SECONDS[buffer])
@@ -252,6 +266,7 @@ export class Player {
         inputId,
         sinkId: sinkIdOf(outputId),
         gain: volumeToGain(this.state.volume),
+        tone: this.state.tone,
         bufferSeconds: BUFFER_SECONDS[this.state.buffer],
       },
       {

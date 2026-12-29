@@ -12,7 +12,7 @@ import {
 /**
  * Stereo buffer between two clocks: written at the turntable's pace, read at the output's.
  *
- * - Sound starts once the buffer holds the target amount (300 ms).
+ * - Sound starts once the buffer holds the target amount.
  * - Underrun: fades out, refills to the target, fades back in.
  * - Overflow: drops the oldest audio back to the target, with a crossfade.
  * - Re-centring: after a long enough quiet passage the fill returns to the target, with a crossfade.

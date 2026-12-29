@@ -59,13 +59,13 @@ function playing(signal: Signal = loud) {
 }
 
 describe('RingBuffer', () => {
-  it('stays silent until 300 ms are waiting, then fades in', () => {
+  it('stays silent until the target amount is waiting, then fades in', () => {
     const buffer = new RingBuffer(RATE)
     const source = new Source(buffer, () => 0.5)
-    for (let i = 0; i < 29; i++) source.write()
+    while (buffer.fill + CHUNK < buffer.target) source.write()
     expect(read(buffer).left.every((s) => s === 0)).toBe(true)
     expect(buffer.buffering).toBe(true)
-    expect(buffer.fill).toBe(29 * CHUNK)
+    expect(buffer.fill).toBe(buffer.target - CHUNK)
 
     source.write()
     const samples = readMany(buffer, 3)
@@ -79,8 +79,8 @@ describe('RingBuffer', () => {
   it('passes samples through bit-identical, also when the ring wraps around', () => {
     const { buffer, source } = playing()
     let next = 3 * BLOCK
-    // 5 seconds: the 1-second ring wraps five times.
-    for (let i = 0; i < 500; i++) {
+    // 10 seconds: the ring wraps several times.
+    for (let i = 0; i < 1000; i++) {
       source.write()
       while (buffer.fill > buffer.target) {
         const { left, right } = read(buffer)
@@ -91,20 +91,20 @@ describe('RingBuffer', () => {
         }
       }
     }
-    expect(next).toBeGreaterThan(4.5 * RATE)
+    expect(next).toBeGreaterThan(4 * buffer.capacity)
     expect([buffer.underruns, buffer.overflows, buffer.recentres]).toEqual([0, 0, 0])
   })
 
   it('starts exactly at the target when more is already waiting', () => {
     const buffer = new RingBuffer(RATE)
     const source = new Source(buffer)
-    source.write(0.9 * RATE)
+    source.write(1.5 * buffer.target)
     read(buffer)
     expect(buffer.fill).toBe(buffer.target - BLOCK)
     expect(buffer.overflows).toBe(0)
   })
 
-  it('fades out at an underrun, refills to 300 ms and fades back in', () => {
+  it('fades out at an underrun, refills and fades back in', () => {
     const { buffer, source } = playing(() => 0.5)
     const samples = readMany(buffer, Math.ceil(buffer.fill / BLOCK) + 5)
     expect(buffer.underruns).toBe(1)
@@ -132,7 +132,7 @@ describe('RingBuffer', () => {
     expect(samples[300]).toBe(Math.fround(loud(resumeAt + skipped + 300)))
   })
 
-  it('drops the oldest audio back to 300 ms on overflow, with a crossfade', () => {
+  it('drops the oldest audio back to the target on overflow, with a crossfade', () => {
     // A slow ramp: any jump without a crossfade shows as a step.
     const { buffer, source } = playing((n) => 0.1 + n / 480000)
     const before = readMany(buffer, 1)
@@ -156,7 +156,7 @@ describe('RingBuffer', () => {
 
   it('accepts a chunk longer than the whole buffer', () => {
     const { buffer, source } = playing()
-    source.write(3 * RATE)
+    source.write(3 * buffer.capacity)
     expect(buffer.fill).toBeLessThanOrEqual(buffer.capacity)
     readMany(buffer, 8)
     const { left } = read(buffer)
@@ -205,7 +205,7 @@ describe('RingBuffer', () => {
     expect(quiet.buffer.recentres).toBe(0)
   })
 
-  it.each([128, 1024, 2048, 4096])(
+  it.each([128, 1024, 4096, 8192])(
     'settles during a long quiet passage when the output reads %d frames at a time',
     (burst) => {
       const { buffer, source } = playing(() => QUIET)
@@ -230,10 +230,10 @@ describe('RingBuffer', () => {
     expect(buffer.highestFill).toBe(before - 10 * BLOCK + 5 * CHUNK)
   })
 
-  it('is silent while held, and starts from 300 ms after release without counting an overflow', () => {
+  it('is silent while held, and starts from the target after release without counting an overflow', () => {
     const { buffer, source } = playing()
     buffer.hold()
-    source.write(2.5 * RATE)
+    source.write(2.5 * buffer.capacity)
     expect(read(buffer).left.every((s) => s === 0)).toBe(true)
     buffer.release()
     expect(read(buffer).left.some((s) => s !== 0)).toBe(true)

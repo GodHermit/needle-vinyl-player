@@ -39,7 +39,7 @@ function contentSecurityPolicy(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/vinyl-player/',
+  base: '/needle-vinyl-player/',
   plugins: [
     react(),
     tailwindcss(),

@@ -2,7 +2,7 @@
 
 Plays a USB turntable through any output of your computer: headphones, speakers or Bluetooth. It runs in the browser, can be installed as an app and works without internet.
 
-**[Open Needle](https://projects.olehproidakov.com/vinyl-player/)**
+**[Open Needle](https://projects.olehproidakov.com/needle-vinyl-player/)**
 
 ![Needle playing a record: the turntable and sound menus, the live equalizer with the sound drawn as a line, the Stop button and the volume](docs/screenshots/player.png)
 
@@ -81,7 +81,7 @@ Made with React 19, TypeScript, Vite, Tailwind CSS, Radix UI, zustand and Workbo
 
 ```sh
 yarn install
-yarn dev          # http://localhost:5173/vinyl-player/
+yarn dev          # http://localhost:5173/needle-vinyl-player/
 yarn test         # unit and component tests
 yarn test:e2e     # builds the app and tests it in Chrome, which must be installed
 yarn lint
@@ -90,4 +90,4 @@ yarn build        # into dist/
 yarn preview      # serves dist/, including use without internet
 ```
 
-The app is published to GitHub Pages by [`deploy.yml`](.github/workflows/deploy.yml) with every release, or by hand from the Actions tab. The path `/vinyl-player/` is the `base` in [`vite.config.ts`](vite.config.ts). The full address is also in [`index.html`](index.html) and [`public/sitemap.xml`](public/sitemap.xml).
+The app is published to GitHub Pages by [`deploy.yml`](.github/workflows/deploy.yml) with every release, or by hand from the Actions tab. The path `/needle-vinyl-player/` is the `base` in [`vite.config.ts`](vite.config.ts). The full address is also in [`index.html`](index.html) and [`public/sitemap.xml`](public/sitemap.xml).

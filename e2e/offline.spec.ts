@@ -28,7 +28,7 @@ const test = base.extend<{ site: Site }>({
   site: async ({}, provide) => {
     let version = 1
     const server = createServer(async (request, response) => {
-      const path = new URL(request.url!, 'http://localhost').pathname.replace(/^\/vinyl-player\//, '') || 'index.html'
+      const path = new URL(request.url!, 'http://localhost').pathname.replace(/^\/needle-vinyl-player\//, '') || 'index.html'
       try {
         const file = await readFile(new URL(`../dist/${path}`, import.meta.url))
         response.setHeader('Content-Type', TYPES[extname(path)] ?? 'application/octet-stream')
@@ -45,7 +45,7 @@ const test = base.extend<{ site: Site }>({
         server.closeAllConnections()
       })
     await provide({
-      url: `http://localhost:${(server.address() as AddressInfo).port}/vinyl-player/`,
+      url: `http://localhost:${(server.address() as AddressInfo).port}/needle-vinyl-player/`,
       publishUpdate: () => (version += 1),
       close,
     })

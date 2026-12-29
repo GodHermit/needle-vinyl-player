@@ -12,7 +12,7 @@ export default defineConfig({
   globalSetup: './e2e/tone.ts',
   timeout: 40_000,
   use: {
-    baseURL: `http://localhost:${PORT}/vinyl-player/`,
+    baseURL: `http://localhost:${PORT}/needle-vinyl-player/`,
     channel: 'chrome',
     launchOptions: {
       args: [
@@ -27,6 +27,6 @@ export default defineConfig({
   // `--bypass-lock`: it may run next to a preview that is already open.
   webServer: {
     command: `yarn build && yarn preview --port ${PORT} --strictPort --bypass-lock`,
-    url: `http://localhost:${PORT}/vinyl-player/`,
+    url: `http://localhost:${PORT}/needle-vinyl-player/`,
   },
 })

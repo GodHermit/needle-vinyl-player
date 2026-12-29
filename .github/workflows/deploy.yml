@@ -1,5 +1,5 @@
 # Builds the Vite app and deploys it to GitHub Pages.
-# The site is served from /vinyl-player/, which matches `base` in vite.config.ts.
+# The site is served from /needle-vinyl-player/, which matches `base` in vite.config.ts.
 name: Deploy to GitHub Pages
 
 on:

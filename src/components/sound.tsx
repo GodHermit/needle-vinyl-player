@@ -17,7 +17,6 @@ const PRESET_NAMES: Record<TonePreset, string> = {
   bright: 'Bright',
   crackle: 'Less crackle',
   low: 'Quiet listening',
-  author: 'Special from Author',
 }
 
 const PRESET_OPTIONS = Object.entries(PRESET_NAMES).map(([value, label]) => ({ value, label }))
@@ -51,7 +50,6 @@ export function Sound({ adjusting, onAdjustingChange, className }: SoundProps) {
           </p>
           <p>“Custom” is the last sound you made yourself.</p>
           <p>“Quiet listening” lifts what the ear misses at a low volume.</p>
-          <p>“Special from Author” is warm, with voices and guitars in front.</p>
         </>
       }
     >

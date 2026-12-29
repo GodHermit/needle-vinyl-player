@@ -24,6 +24,12 @@ test('plays the input, shows its levels and stops', async ({ page }) => {
   const figure = (name: string) => page.locator(`[data-figure="${name}"]`)
   await expect(figure('level')).toHaveText(/^-6\.\d dB \/ -12\.\d dB$/)
   await expect(figure('time')).toHaveText('00:05')
+
+  // A longer buffer, chosen while playing.
+  await page.getByRole('combobox', { name: 'Buffer:' }).click()
+  await page.getByRole('option', { name: 'Long' }).click()
+  await expect(figure('fill')).toHaveText(/^1[45]\d\d ms$/)
+  await expect(status).toHaveText('playing')
   for (const name of ['underruns', 'overflows', 'lost', 'outputDropouts']) await expect(figure(name)).toHaveText('0')
 
   await page.getByRole('button', { name: 'Stop' }).click()

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { BUFFER_SECONDS } from '../lib/audio/constants'
+import type { BufferSize } from '../lib/audio/constants'
 import type { AudioDevice } from '../lib/audio/devices'
 import { isActive, isPlaying } from '../lib/audio/status'
 import type { Report } from '../lib/audio/types'
@@ -59,6 +61,13 @@ const options = (devices: AudioDevice[]) =>
     label: d.connected ? d.label : `${d.label} (not connected)`,
     disabled: !d.connected,
   }))
+
+const BUFFER_NAMES: Record<BufferSize, string> = { short: 'Short', normal: 'Normal', long: 'Long' }
+
+const bufferOptions = (Object.keys(BUFFER_NAMES) as BufferSize[]).map((size) => ({
+  value: size,
+  label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms)`,
+}))
 
 /** Running figures since Play was pressed, written to the page without React. */
 class Figures {
@@ -218,6 +227,19 @@ export function TestPage() {
             value={s.outputId}
             onValueChange={(id) => void player.selectOutput(id)}
             options={options(s.outputs)}
+          />
+        </Field>
+        <Field
+          label="Buffer:"
+          htmlFor="buffer"
+          hint={player.canSetBuffer ? undefined : 'This browser manages the buffer itself.'}
+        >
+          <SimpleSelect
+            id="buffer"
+            value={s.buffer}
+            onValueChange={(size) => player.setBuffer(size as BufferSize)}
+            options={bufferOptions}
+            disabled={!player.canSetBuffer}
           />
         </Field>
         {needsAccess ? (

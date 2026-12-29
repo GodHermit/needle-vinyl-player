@@ -1,6 +1,5 @@
 import {
   BUFFER_CAPACITY_SECONDS,
-  BUFFER_TARGET_SECONDS,
   CROSSFADE_SECONDS,
   EDGE_FADE_SECONDS,
   FILL_AVERAGE_SECONDS,
@@ -22,7 +21,8 @@ import {
  */
 export class RingBuffer {
   readonly capacity: number
-  readonly target: number
+  /** Fill in frames at which sound starts, and to which jumps return. */
+  target: number
 
   underruns = 0
   overflows = 0
@@ -31,6 +31,7 @@ export class RingBuffer {
   lowestFill = 0
   highestFill = 0
 
+  private readonly sampleRate: number
   private readonly left: Float32Array
   private readonly right: Float32Array
   private readonly edgeFade: number
@@ -46,7 +47,7 @@ export class RingBuffer {
   /** Silent until the buffer holds the target amount. */
   private filling = true
   private held = false
-  /** Fading out because the buffer is about to run dry. */
+  /** Fading out, to wait in silence until the target is reached. */
   private ending = false
   /** Position of the start / underrun fade: 0 = silent, `edgeFade` = untouched. */
   private fade = 0
@@ -66,9 +67,10 @@ export class RingBuffer {
   private fillFrames = 0
   private averageFill = -1
 
-  constructor(sampleRate: number) {
+  constructor(sampleRate: number, targetSeconds: number) {
+    this.sampleRate = sampleRate
     this.capacity = Math.round(sampleRate * BUFFER_CAPACITY_SECONDS)
-    this.target = Math.round(sampleRate * BUFFER_TARGET_SECONDS)
+    this.target = Math.round(sampleRate * targetSeconds)
     this.edgeFade = Math.round(sampleRate * EDGE_FADE_SECONDS)
     this.crossfade = Math.round(sampleRate * CROSSFADE_SECONDS)
     this.crossed = this.crossfade
@@ -110,6 +112,21 @@ export class RingBuffer {
 
   release(): void {
     this.held = false
+  }
+
+  /**
+   * Changes the target, also while playing. More: fades out, waits for the extra audio and carries
+   * on where it stopped. Less: skips ahead with a crossfade. Neither counts as a fault.
+   */
+  setTarget(seconds: number): void {
+    const previous = this.target
+    this.target = Math.round(this.sampleRate * seconds)
+    if (this.filling) return
+    if (this.target < previous) {
+      if (this.size > this.target) this.jump(this.size - this.target)
+    } else if (this.size < this.target) {
+      this.ending = true
+    }
   }
 
   /** Adds stereo audio stored one channel after the other: all left samples, then all right samples. */
@@ -157,7 +174,8 @@ export class RingBuffer {
         right.fill(0)
         return
       }
-      this.move(this.size - this.target)
+      // A pile-up is skipped; one chunk too many is kept, so a refill loses nothing.
+      if (this.size - this.target > this.tolerance) this.move(this.size - this.target)
       this.filling = false
       this.fade = 0
       this.restartAverage()
@@ -224,7 +242,8 @@ export class RingBuffer {
 
   /** Quiet is measured on what comes in, so both the waiting and the just-played audio are quiet here. */
   private recentreIfQuiet(): void {
-    if (this.quietRun < this.quietFrames || this.crossed < this.crossfade || this.averageFill < 0) return
+    if (this.quietRun < Math.max(this.quietFrames, this.size)) return
+    if (this.crossed < this.crossfade || this.averageFill < 0) return
     const distance = this.averageFill - this.target
     if (Math.abs(distance) <= this.tolerance) return
     // Room on both sides: enough waiting audio left after the jump, or enough old audio to replay.

@@ -1,5 +1,5 @@
 import type { PlayerEnvironment } from './player'
-import { Session, canChooseOutput, captureConstraints, captureFailure } from './session'
+import { Session, canChooseOutput, captureConstraints, captureFailure, hasDirectCapture } from './session'
 
 const microphone = async () => {
   try {
@@ -13,6 +13,7 @@ const microphone = async () => {
 /** The real browser behind a Player. */
 export const browserEnvironment = (): PlayerEnvironment => ({
   canChooseOutput: canChooseOutput(),
+  canSetBuffer: hasDirectCapture(),
   async requestAccess() {
     const stream = await navigator.mediaDevices
       .getUserMedia({ audio: captureConstraints() })

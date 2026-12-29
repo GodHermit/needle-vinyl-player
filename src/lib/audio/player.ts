@@ -1,3 +1,5 @@
+import { BUFFER_SECONDS } from './constants'
+import type { BufferSize } from './constants'
 import {
   SYSTEM_DEFAULT,
   findDevice,
@@ -21,6 +23,7 @@ export interface Settings {
   output: RememberedDevice | null
   /** 0 to 100. */
   volume: number
+  buffer: BufferSize
 }
 
 /** Everything the interface shows. Levels are not here: they come through `onReport`. */
@@ -35,12 +38,15 @@ export interface PlayerState {
   /** What "System default" means right now, when the browser tells. */
   systemOutput: string | null
   volume: number
+  buffer: BufferSize
   /** Facts about the running session; null when stopped. */
   info: SessionInfo | null
 }
 
 export interface PlayerEnvironment {
   canChooseOutput: boolean
+  /** False in basic mode, where the browser manages the buffer. */
+  canSetBuffer: boolean
   /** Asks for access, then stops the temporary stream. */
   requestAccess: () => Promise<void>
   /** Current microphone permission, without asking. */
@@ -66,6 +72,7 @@ export const volumeToGain = (volume: number) => (volume / 100) ** 2
 /** Device choice, play/stop and recovery. Knows nothing about React. */
 export class Player {
   state: PlayerState
+  readonly canSetBuffer: boolean
 
   private readonly env: PlayerEnvironment
   private readonly stateListeners = new Set<(state: PlayerState) => void>()
@@ -94,6 +101,7 @@ export class Player {
 
   constructor(env: PlayerEnvironment, settings: Settings) {
     this.env = env
+    this.canSetBuffer = env.canSetBuffer
     this.input = settings.input
     this.output = env.canChooseOutput ? settings.output : null
     this.state = {
@@ -105,12 +113,14 @@ export class Player {
       outputId: SYSTEM_DEFAULT,
       systemOutput: null,
       volume: settings.volume,
+      buffer: settings.buffer,
       info: null,
     }
   }
 
   get settings(): Settings {
-    return { input: this.input, output: this.output, volume: this.state.volume }
+    const { volume, buffer } = this.state
+    return { input: this.input, output: this.output, volume, buffer }
   }
 
   onState(listener: (state: PlayerState) => void): () => void {
@@ -188,6 +198,11 @@ export class Player {
     this.session?.setGain(volumeToGain(volume))
   }
 
+  setBuffer(buffer: BufferSize): void {
+    this.patch({ buffer })
+    this.session?.setBuffer(BUFFER_SECONDS[buffer])
+  }
+
   async play(): Promise<void> {
     const { inputId, outputId, outputs } = this.state
     if (inputId === null || isActive(this.state.status)) return
@@ -210,7 +225,12 @@ export class Player {
     this.silentFor = 0
     const isCurrent = () => this.session === session
     const session = this.env.createSession(
-      { inputId, sinkId: sinkIdOf(outputId), gain: volumeToGain(this.state.volume) },
+      {
+        inputId,
+        sinkId: sinkIdOf(outputId),
+        gain: volumeToGain(this.state.volume),
+        bufferSeconds: BUFFER_SECONDS[this.state.buffer],
+      },
       {
         onReport: (report) => isCurrent() && this.handleReport(report),
         onInfo: (info) => isCurrent() && this.patch({ info }),

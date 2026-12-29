@@ -30,6 +30,12 @@ export type WorkletCommand =
   | { type: 'connect'; port: MessagePort }
   | { type: 'hold' }
   | { type: 'release' }
+  | { type: 'target'; seconds: number }
+
+/** Given to the audio thread when it starts. */
+export interface OutputOptions {
+  targetSeconds: number
+}
 
 /** Main thread → capture worker. */
 export type WorkerCommand =

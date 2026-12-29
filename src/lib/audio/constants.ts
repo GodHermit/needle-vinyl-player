@@ -1,9 +1,13 @@
 /**
- * Ring buffer: how much it holds, and how full it is when sound starts. With a Bluetooth speaker
- * the fill dipped by up to 350 ms, and the clocks may drift 150 ms over a record side.
+ * How full the ring buffer is when sound starts. With a Bluetooth speaker the fill dipped by up to
+ * 350 ms, and the clocks may drift 150 ms over a record side: more than Short is made for.
  */
-export const BUFFER_CAPACITY_SECONDS = 2
-export const BUFFER_TARGET_SECONDS = 0.6
+export const BUFFER_SECONDS = { short: 0.3, normal: 0.6, long: 1.5 } as const
+
+export type BufferSize = keyof typeof BUFFER_SECONDS
+
+/** The most the ring buffer holds, whatever its setting. */
+export const BUFFER_CAPACITY_SECONDS = 3
 
 /** Fade at an underrun and when sound starts. Also the audio kept back so there is something left to fade. */
 export const EDGE_FADE_SECONDS = 0.005

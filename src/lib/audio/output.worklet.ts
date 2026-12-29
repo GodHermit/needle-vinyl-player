@@ -1,13 +1,16 @@
 import { REPORTS_PER_SECOND } from './constants'
 import { RingBuffer } from './ring-buffer'
-import type { WorkletCommand, WorkletReport } from './types'
+import type { OutputOptions, WorkletCommand, WorkletReport } from './types'
 
 // Globals of AudioWorkletGlobalScope, which TypeScript's DOM library leaves out.
 declare const sampleRate: number
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
 }
-declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void
+declare function registerProcessor(
+  name: string,
+  processor: new (options: { processorOptions: OutputOptions }) => AudioWorkletProcessor,
+): void
 
 const milliseconds = (frames: number) => (frames / sampleRate) * 1000
 
@@ -66,18 +69,22 @@ class Meter {
 
 /** Main path: plays the ring buffer that the capture worker fills. */
 class BufferedOutput extends AudioWorkletProcessor {
-  private readonly buffer = new RingBuffer(sampleRate)
-  private readonly meter = new Meter(this.port, this.buffer)
+  private readonly buffer: RingBuffer
+  private readonly meter: Meter
 
-  constructor() {
+  constructor({ processorOptions }: { processorOptions: OutputOptions }) {
     super()
+    this.buffer = new RingBuffer(sampleRate, processorOptions.targetSeconds)
+    this.meter = new Meter(this.port, this.buffer)
     this.port.onmessage = ({ data }: MessageEvent<WorkletCommand>) => {
       if (data.type === 'connect') {
         data.port.onmessage = (event: MessageEvent<Float32Array>) => this.buffer.write(event.data)
       } else if (data.type === 'hold') {
         this.buffer.hold()
-      } else {
+      } else if (data.type === 'release') {
         this.buffer.release()
+      } else {
+        this.buffer.setTarget(data.seconds)
       }
     }
   }

@@ -2,6 +2,7 @@ import { CAPTURE_QUEUE_BLOCKS, GAIN_RAMP_SECONDS } from './constants'
 import workletUrl from './output.worklet.ts?worker&url'
 import type {
   CaptureWarning,
+  OutputOptions,
   Report,
   SessionInfo,
   WorkerCommand,
@@ -33,6 +34,7 @@ export interface SessionOptions {
   sinkId: string
   /** 0 to 1; 1 leaves the samples untouched. */
   gain: number
+  bufferSeconds: number
 }
 
 export interface SessionEvents {
@@ -46,6 +48,7 @@ export interface SessionEvents {
 export interface AudioSession {
   open: () => Promise<void>
   setGain: (gain: number) => void
+  setBuffer: (seconds: number) => void
   setOutput: (sinkId: string) => Promise<void>
   close: () => Promise<void>
 }
@@ -119,6 +122,7 @@ export class Session implements AudioSession {
   private readonly inputId: string
   private sinkId: string
   private volume: number
+  private bufferSeconds: number
 
   private stream: MediaStream | null = null
   private worker: Worker | null = null
@@ -135,6 +139,7 @@ export class Session implements AudioSession {
     this.inputId = options.inputId
     this.sinkId = options.sinkId
     this.volume = options.gain
+    this.bufferSeconds = options.bufferSeconds
     this.events = events
   }
 
@@ -167,6 +172,12 @@ export class Session implements AudioSession {
   setGain(gain: number): void {
     this.volume = gain
     if (this.output && !this.switching) ramp(this.output, gain)
+  }
+
+  /** Has no effect in basic mode, where the browser manages the buffer. */
+  setBuffer(seconds: number): void {
+    this.bufferSeconds = seconds
+    this.command({ type: 'target', seconds })
   }
 
   /** Fades out, switches, then fades back in once the buffer is full again. */
@@ -272,7 +283,8 @@ export class Session implements AudioSession {
     context.addEventListener('error', () => {
       if (!this.closed) this.events.onFailure(new AudioFailure('output', 'the output stopped working'))
     })
-    const node = new AudioWorkletNode(context, processor, { outputChannelCount: [2] })
+    const processorOptions: OutputOptions = { targetSeconds: this.bufferSeconds }
+    const node = new AudioWorkletNode(context, processor, { outputChannelCount: [2], processorOptions })
     node.port.onmessage = ({ data }: MessageEvent<WorkletReport>) => {
       if (this.closed) return
       this.events.onReport({

@@ -23,8 +23,9 @@ export default defineConfig({
     },
   },
   // The production build, so the test covers the bundled worklet and the Content-Security-Policy.
+  // `--bypass-lock`: it may run next to a preview that is already open.
   webServer: {
-    command: `yarn build && yarn preview --port ${PORT} --strictPort`,
+    command: `yarn build && yarn preview --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}/needle/`,
   },
 })

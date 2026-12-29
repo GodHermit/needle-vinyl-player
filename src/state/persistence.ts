@@ -1,8 +1,10 @@
+import { BUFFER_SECONDS } from '../lib/audio/constants'
+import type { BufferSize } from '../lib/audio/constants'
 import type { Settings } from '../lib/audio/player'
 
 const KEY = 'needle'
 
-const DEFAULTS: Settings = { input: null, output: null, volume: 100 }
+const DEFAULTS: Settings = { input: null, output: null, volume: 100, buffer: 'normal' }
 
 const device = (value: unknown): Settings['input'] => {
   if (typeof value !== 'object' || value === null) return null
@@ -10,16 +12,20 @@ const device = (value: unknown): Settings['input'] => {
   return typeof id === 'string' && typeof label === 'string' ? { id, label } : null
 }
 
-/** Remembered devices and volume. Anything missing or damaged falls back to the defaults. */
+const isBufferSize = (value: unknown): value is BufferSize =>
+  typeof value === 'string' && Object.hasOwn(BUFFER_SECONDS, value)
+
+/** Remembered devices, volume and buffer. Anything missing or damaged falls back to the defaults. */
 export function loadSettings(): Settings {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (typeof saved !== 'object' || saved === null) return DEFAULTS
-    const { input, output, volume } = saved as Record<string, unknown>
+    const { input, output, volume, buffer } = saved as Record<string, unknown>
     return {
       input: device(input),
       output: device(output),
       volume: typeof volume === 'number' && volume >= 0 && volume <= 100 ? volume : DEFAULTS.volume,
+      buffer: isBufferSize(buffer) ? buffer : DEFAULTS.buffer,
     }
   } catch {
     return DEFAULTS

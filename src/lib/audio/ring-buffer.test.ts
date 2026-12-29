@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { BUFFER_SECONDS } from './constants'
+import type { BufferSize } from './constants'
 import { RingBuffer } from './ring-buffer'
 
 const RATE = 48000
@@ -51,7 +53,7 @@ const biggestStep = (samples: number[]) =>
 
 /** A filled buffer whose start fade is over. */
 function playing(signal: Signal = loud) {
-  const buffer = new RingBuffer(RATE)
+  const buffer = new RingBuffer(RATE, BUFFER_SECONDS.normal)
   const source = new Source(buffer, signal)
   while (buffer.fill < buffer.target) source.write()
   readMany(buffer, 3)
@@ -60,7 +62,7 @@ function playing(signal: Signal = loud) {
 
 describe('RingBuffer', () => {
   it('stays silent until the target amount is waiting, then fades in', () => {
-    const buffer = new RingBuffer(RATE)
+    const buffer = new RingBuffer(RATE, BUFFER_SECONDS.normal)
     const source = new Source(buffer, () => 0.5)
     while (buffer.fill + CHUNK < buffer.target) source.write()
     expect(read(buffer).left.every((s) => s === 0)).toBe(true)
@@ -79,8 +81,7 @@ describe('RingBuffer', () => {
   it('passes samples through bit-identical, also when the ring wraps around', () => {
     const { buffer, source } = playing()
     let next = 3 * BLOCK
-    // 10 seconds: the ring wraps several times.
-    for (let i = 0; i < 1000; i++) {
+    while (next < 5 * buffer.capacity) {
       source.write()
       while (buffer.fill > buffer.target) {
         const { left, right } = read(buffer)
@@ -96,7 +97,7 @@ describe('RingBuffer', () => {
   })
 
   it('starts exactly at the target when more is already waiting', () => {
-    const buffer = new RingBuffer(RATE)
+    const buffer = new RingBuffer(RATE, BUFFER_SECONDS.normal)
     const source = new Source(buffer)
     source.write(1.5 * buffer.target)
     read(buffer)
@@ -127,9 +128,8 @@ describe('RingBuffer', () => {
     readMany(buffer, Math.ceil(buffer.fill / BLOCK) + 5)
     const resumeAt = source.frame - buffer.fill
     while (buffer.fill < buffer.target) source.write()
-    const skipped = buffer.fill - buffer.target
     const samples = readMany(buffer, 3)
-    expect(samples[300]).toBe(Math.fround(loud(resumeAt + skipped + 300)))
+    expect(samples[300]).toBe(Math.fround(loud(resumeAt + 300)))
   })
 
   it('drops the oldest audio back to the target on overflow, with a crossfade', () => {
@@ -241,9 +241,54 @@ describe('RingBuffer', () => {
     expect([buffer.underruns, buffer.overflows]).toEqual([0, 0])
   })
 
-  it.each([100, -100])('survives a 25-minute side with the clocks %d ppm apart', (ppm) => {
+  it('waits for more audio when the target grows, and loses none', () => {
+    const { buffer, source } = playing()
+    buffer.setTarget(1.5)
+    const fading = readMany(buffer, 3)
+    expect(fading.at(-1)).toBe(0)
+    expect(buffer.buffering).toBe(true)
+    const resumeAt = source.frame - buffer.fill
+    while (buffer.fill < buffer.target) source.write()
+    expect(readMany(buffer, 3)[300]).toBe(Math.fround(loud(resumeAt + 300)))
+    expect(buffer.target).toBe(1.5 * RATE)
+    expect([buffer.underruns, buffer.overflows, buffer.recentres]).toEqual([0, 0, 0])
+  })
+
+  it('skips ahead with a crossfade when the target shrinks', () => {
+    const { buffer } = playing((n) => 0.1 + n / 480000)
+    const samples = readMany(buffer, 1)
+    buffer.setTarget(0.3)
+    expect(buffer.fill).toBe(0.3 * RATE)
+    samples.push(...readMany(buffer, 5))
+    expect(biggestStep(samples)).toBeLessThan(0.001)
+    expect([buffer.underruns, buffer.overflows, buffer.recentres]).toEqual([0, 0, 0])
+  })
+
+  it('plays on without a gap when it already holds less than a smaller target', () => {
+    const { buffer } = playing(() => 0.5)
+    while (buffer.fill > 0.25 * RATE) read(buffer)
+    buffer.setTarget(0.3)
+    expect(readMany(buffer, 5).every((s) => s === 0.5)).toBe(true)
+  })
+
+  it('takes a new target while it is still filling or held', () => {
+    const buffer = new RingBuffer(RATE, 0.3)
+    const source = new Source(buffer)
+    source.write(0.2 * RATE)
+    buffer.setTarget(0.6)
+    source.write(0.2 * RATE)
+    expect(read(buffer).left.every((s) => s === 0)).toBe(true)
+    buffer.setTarget(0.3)
+    read(buffer)
+    expect(buffer.fill).toBe(0.3 * RATE - BLOCK)
+  })
+
+  const sizes = Object.keys(BUFFER_SECONDS) as BufferSize[]
+  const drifts = sizes.flatMap((size) => [100, -100].map((ppm) => [size, ppm] as const))
+
+  it.each(drifts)('with the %s buffer survives a 25-minute side, clocks %d ppm apart', (size, ppm) => {
     const rate = 44100
-    const buffer = new RingBuffer(rate)
+    const buffer = new RingBuffer(rate, BUFFER_SECONDS[size])
     const chunk = new Float32Array(441 * 2).fill(0.5)
     const left = new Float32Array(BLOCK)
     const right = new Float32Array(BLOCK)

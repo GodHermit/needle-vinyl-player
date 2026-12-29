@@ -13,7 +13,7 @@ const MIC = info('audioinput', 'mic', 'MacBook Pro Microphone (Built-in)')
 const PODS = info('audiooutput', 'pods', 'AirPods Pro (Bluetooth)')
 const SPEAKERS = info('audiooutput', 'speakers', 'MacBook Pro Speakers (Built-in)')
 
-const NOTHING: Settings = { input: null, output: null, volume: 100 }
+const NOTHING: Settings = { input: null, output: null, volume: 100, buffer: 'normal' }
 
 class FakeSession {
   gain: number
@@ -32,6 +32,10 @@ class FakeSession {
   open = () => this.openResult
   setGain = (gain: number) => {
     this.gain = gain
+  }
+  bufferSeconds = 0
+  setBuffer = (seconds: number) => {
+    this.bufferSeconds = seconds
   }
   setOutput = async (sinkId: string) => {
     this.sinkId = sinkId
@@ -73,6 +77,7 @@ function setup({
   world.player = new Player(
     {
       canChooseOutput: true,
+      canSetBuffer: true,
       requestAccess: () => world.requestAccess(),
       queryAccess: async () => world.access,
       onAccessChange: () => {},
@@ -172,10 +177,10 @@ describe('access', () => {
 
   it('never starts by itself, even with everything remembered', async () => {
     const world = setup({
-      settings: { input: { id: 'usb', label: USB.label }, output: { id: 'pods', label: PODS.label }, volume: 40 },
+      settings: { input: { id: 'usb', label: USB.label }, output: { id: 'pods', label: PODS.label }, volume: 40, buffer: 'long' },
     })
     await world.player.init()
-    expect(world.player.state).toMatchObject({ status: 'ready', inputId: 'usb', outputId: 'pods', volume: 40 })
+    expect(world.player.state).toMatchObject({ status: 'ready', inputId: 'usb', outputId: 'pods', volume: 40, buffer: 'long' })
     expect(world.sessions).toHaveLength(0)
   })
 })
@@ -235,6 +240,17 @@ describe('choosing devices', () => {
     expect(world.player.settings.input?.id).toBe('line')
     await world.plug(USB, LINE_IN, SPEAKERS)
     expect(world.player.state.inputId).toBe('line')
+  })
+
+  it('changes the buffer while playing, and uses it for the next Play', async () => {
+    const world = await playing()
+    expect(world.last.options.bufferSeconds).toBe(0.6)
+    world.player.setBuffer('long')
+    expect(world.last.bufferSeconds).toBe(1.5)
+    expect(world.player.settings.buffer).toBe('long')
+    await world.player.stop()
+    await world.player.play()
+    expect(world.last.options.bufferSeconds).toBe(1.5)
   })
 
   it('leaves samples untouched at 100 % volume', async () => {

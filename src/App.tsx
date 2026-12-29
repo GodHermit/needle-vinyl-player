@@ -1,5 +1,6 @@
 import { PageFooter } from './components/page-footer'
 import { PageHeader } from './components/page-header'
+import { TestPage } from './components/test-page'
 import { TooltipProvider } from './components/ui'
 
 /** Bootstrap `.container`: 540/720/960/1140/1320px at 576/768/992/1200/1400px. */
@@ -11,7 +12,9 @@ export default function App() {
     <TooltipProvider delayDuration={300}>
       <div className={`${container} pt-12`}>
         <PageHeader />
-        <main />
+        <main>
+          <TestPage />
+        </main>
         <PageFooter />
       </div>
     </TooltipProvider>

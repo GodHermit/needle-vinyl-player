@@ -1,6 +1,7 @@
 export { Badge, type BadgeProps } from './badge'
 export { Button, type ButtonProps } from './button'
 export { ChoiceGroup, ChoiceItem, type ChoiceGroupProps, type ChoiceItemProps } from './choice-group'
+export { Dialog, DialogContent, DialogTrigger, type DialogContentProps } from './dialog'
 export { Fader, type FaderProps } from './fader'
 export { Field, Label, type FieldProps, type LabelProps } from './field'
 export { InfoTip, type InfoTipProps } from './info-tip'

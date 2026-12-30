@@ -30,6 +30,7 @@ Two settings on a Mac are worth checking once:
 | **Sound** | Presets, or your own sound: **Adjust** draws it as a line with ten points over the live bars. **Reset** goes back to Flat. |
 | **Volume** | Volume of Needle only. |
 | **Show details** | Levels, sample rates, the buffer and a count of everything that could be heard as a click. |
+| **Settings** (the gear) | A light or dark theme, or the one of the system. The instructions below the title can be hidden. |
 
 With the **Flat** sound at 100% volume, Needle does not change a single sample. Presets that raise something make everything quieter by the same amount, so that loud music does not distort.
 
@@ -69,7 +70,7 @@ turntable → MediaStreamTrackProcessor → worker → AudioWorklet with a ring 
 ```text
 src/
   lib/audio/      capture, buffer, sound and devices; no React in here
-  state/          what the interface shows, what is saved, updates
+  state/          what the interface shows, what is saved, the theme, updates
   components/     the interface; ui/ has the shared controls
   sw.ts           service worker for use without internet
 e2e/              tests in a real Chrome with a simulated turntable

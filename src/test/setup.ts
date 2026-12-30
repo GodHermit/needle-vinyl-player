@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 
-// Nobody asks for reduced motion here.
-globalThis.matchMedia ??= (media: string) => ({ media, matches: false }) as MediaQueryList
+// Nobody asks for reduced motion or a dark theme here.
+globalThis.matchMedia ??= (media: string) =>
+  Object.assign(new EventTarget(), { media, matches: false }) as unknown as MediaQueryList
 
 // jsdom has no layout, so nothing ever changes size; the Radix slider only needs it to exist.
 globalThis.ResizeObserver ??= class {

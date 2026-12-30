@@ -23,6 +23,35 @@
   color-scheme: light;
 }
 
+/* The same design inverted. src/state/view.ts sets the attribute, also when the system decides. */
+:root[data-theme='dark'] {
+  --bg: #141517;
+  --fg: #f1f3f5;
+  --fg-emphasis: #ffffff;
+  --muted: #9aa2aa;
+  --border: #3b4046;
+  --border-strong: #6c757d;
+  --surface: #1d1f22;
+  --surface-2: #2b2f33;
+  --primary: #ffffff;
+  --primary-hover: #dee2e6;
+  --primary-fg: #000000;
+  --link: #ffffff;
+  --shadow-cell: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.4);
+  --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.6);
+  --accent: #5a9cff;
+  color-scheme: dark;
+}
+
+/* Until the script has set the attribute, for browsers that already paint the empty page then. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #141517;
+    --fg: #f1f3f5;
+    color-scheme: dark;
+  }
+}
+
 @theme inline {
   --font-sans: 'Nunito Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;

@@ -52,7 +52,7 @@ function SelectContent({ className, children, ...props }: ComponentProps<typeof 
   )
 }
 
-/** Rounded 4px item; hover = grey, selected = black with white text. */
+/** Rounded 4px item; hover = grey, selected = filled like a primary button. */
 function SelectItem({ className, children, ...props }: ComponentProps<typeof SelectPrimitive.Item>) {
   return (
     <SelectPrimitive.Item

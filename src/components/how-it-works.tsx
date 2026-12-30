@@ -104,8 +104,8 @@ const TOPICS: Topic[] = [
         </p>
         <p>
           The music goes from the input to the output and is then forgotten. Needle does not record it or send it
-          anywhere. Only your settings are saved, in this browser: the devices and their names, the sound, the volume
-          and the buffer.
+          anywhere. Only your settings are saved, in this browser: the devices and their names, the sound, the volume,
+          the buffer and how the page looks.
         </p>
       </>
     ),

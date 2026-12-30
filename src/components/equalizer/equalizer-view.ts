@@ -67,7 +67,8 @@ export class EqualizerView {
     this.draw()
   }
 
-  private draw(): void {
+  /** Takes its colours from the page each time. */
+  draw(): void {
     const context = this.canvas.getContext('2d')
     if (!context || this.width === 0) return
     const middle = this.height / 2

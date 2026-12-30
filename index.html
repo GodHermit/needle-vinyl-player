@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="application-name" content="Needle" />
     <meta name="format-detection" content="telephone=no" />
 
@@ -29,6 +29,9 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Needle: listen to your turntable through any output, in your browser." />
     <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- `blocking`: paint nothing before the theme is known, or a dark page starts with a white flash. -->
+    <script type="module" blocking="render" src="/src/main.tsx"></script>
   </head>
   <body>
     <div id="root"></div>
@@ -36,6 +39,5 @@
       <h1>Needle</h1>
       <p>Listen to your turntable through any output. This app needs JavaScript; please enable it.</p>
     </noscript>
-    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

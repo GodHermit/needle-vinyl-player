@@ -8,6 +8,7 @@ import { PlayerPanel } from './components/player-panel'
 import { Kbd } from './components/ui'
 import { UpdateNotice } from './components/update-notice'
 import { useSpaceKey } from './components/use-space-key'
+import { ViewSettings } from './components/view-settings'
 
 /** Bootstrap `.container`, without its widest steps: 540/720/960/1040px. */
 const container =
@@ -16,7 +17,8 @@ const container =
 export default function App() {
   useSpaceKey()
   return (
-    <div className={`${container} pt-12`}>
+    <div className={`${container} relative pt-12`}>
+      <ViewSettings className="absolute top-3 right-3" />
       <PageHeader />
       <main>
         <BasicMode className="mb-2" />

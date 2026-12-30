@@ -37,6 +37,22 @@ function contentSecurityPolicy(): Plugin {
   }
 }
 
+/** Vite writes its own script tag and forgets that index.html asks to paint nothing before the script has run. */
+function blockingScript(): Plugin {
+  return {
+    name: 'blocking-script',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) => {
+        const blocking = html.replace('<script type="module"', '<script type="module" blocking="render"')
+        if (blocking === html) throw new Error('No module script found to make render-blocking')
+        return blocking
+      },
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: '/needle-vinyl-player/',
@@ -44,6 +60,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     contentSecurityPolicy(),
+    blockingScript(),
     // Only builds src/sw.ts with the list of files to store. The page registers it in src/state/updates.ts.
     VitePWA({
       strategies: 'injectManifest',
@@ -61,5 +78,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Vitest empties CSS imports; src/theme-color.test.ts reads this one as text.
+    css: { include: /index\.css\?raw$/ },
   },
 })

@@ -4,11 +4,11 @@
 
 /**
  * Keyboard focus indicator for buttons, fields and triggers: no outline or glow —
- * the element's own border turns black.
+ * the element's own border turns black (white in the dark theme).
  */
 export const focusRing = 'outline-none focus-visible:border-fg-emphasis'
 
-/** On black controls a black border shows nothing, so a white line inside it marks the focus. */
+/** On filled controls that border shows nothing, so a line in the page colour inside it marks the focus. */
 export const focusRingOnBlack = 'focus-visible:shadow-[inset_0_0_0_2px_var(--bg)]'
 
 /** Bootstrap `.dropdown-menu` look shared by Select and Popover content. */

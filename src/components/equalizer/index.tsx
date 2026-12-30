@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { isPlaying } from '../../lib/audio/status'
 import { player, usePlayer } from '../../state'
+import { useView } from '../../state/view'
 import { EqualizerView } from './equalizer-view'
 
 /** With reduced motion the bars change a few times a second and do not dance. */
@@ -11,6 +12,7 @@ export function Equalizer({ className }: { className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<EqualizerView>(null)
   const live = usePlayer((s) => isPlaying(s.status))
+  const dark = useView((s) => s.dark)
 
   useEffect(() => {
     const element = canvas.current
@@ -21,6 +23,9 @@ export function Equalizer({ className }: { className?: string }) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+
+  // At rest nothing else would bring the new colours.
+  useEffect(() => view.current?.draw(), [dark])
 
   useEffect(() => {
     const equalizer = view.current

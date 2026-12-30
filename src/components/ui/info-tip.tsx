@@ -105,7 +105,7 @@ export function InfoTip({
         className={cn(
           'inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full align-middle text-muted opacity-60 transition-[color,opacity] hover:text-fg hover:opacity-100 focus-visible:text-fg focus-visible:opacity-100 data-[state=open]:text-fg data-[state=open]:opacity-100 [&_svg]:size-3.5',
           focusRing,
-          // It has no border of its own that could turn black.
+          // It has no border of its own that could show the focus.
           'focus-visible:shadow-[0_0_0_2px_var(--fg-emphasis)]',
           className,
         )}

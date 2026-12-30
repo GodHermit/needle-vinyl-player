@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn'
 
 export type SliderProps = ComponentProps<typeof SliderPrimitive.Root>
 
-/** Range slider with a grey track, black range and black thumb. */
+/** Range slider with a grey track, filled range and thumb. */
 export function Slider({ className, 'aria-label': ariaLabel, ...props }: SliderProps) {
   return (
     <SliderPrimitive.Root

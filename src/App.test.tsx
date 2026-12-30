@@ -9,6 +9,7 @@ import { SessionLog } from './lib/audio/session-log'
 import { FLAT, TONE_PRESETS } from './lib/audio/tone'
 import { player as realPlayer, usePlayer } from './state'
 import { useLooks } from './state/looks'
+import { setView } from './state/view'
 
 vi.mock('./state', async () => {
   const { create } = await import('zustand')
@@ -95,6 +96,7 @@ const figure = (name: string) => document.querySelector(`[data-figure="${name}"]
 
 beforeEach(() => {
   vi.clearAllMocks()
+  setView({ theme: 'system', instructions: true })
   localStorage.clear()
   useLooks.setState([], true)
   player.log = new SessionLog()
@@ -317,6 +319,44 @@ describe('name and icon of an output', () => {
   it('cannot be changed for the system default', () => {
     render(<App />)
     expect(screen.queryByRole('button', { name: /icon of System default/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('settings', () => {
+  const open = () => userEvent.click(screen.getByRole('button', { name: 'Settings' }))
+
+  it('change the theme', async () => {
+    render(<App />)
+    await open()
+    expect(screen.getByRole('radio', { name: 'System' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(screen.getByRole('img', { name: 'love' })).toHaveTextContent('🤍')
+    await userEvent.click(screen.getByRole('radio', { name: 'Light' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+  })
+
+  it('hide the instructions, but not the title, and bring them back', async () => {
+    render(<App />)
+    await open()
+    const instructions = screen.getByRole('switch', { name: 'Show instructions' })
+    expect(instructions).toBeChecked()
+    await userEvent.click(instructions)
+    expect(screen.queryByText('1. Plug in')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nothing is recorded or sent/)).not.toBeInTheDocument()
+    expect(screen.getByText('Listen to your turntable through any output.')).toBeInTheDocument()
+    await userEvent.click(instructions)
+    expect(screen.getByText('1. Plug in')).toBeInTheDocument()
+  })
+
+  it('keep the Space key for themselves', async () => {
+    render(<App />)
+    await open()
+    act(() => screen.getByRole('switch').focus())
+    await userEvent.keyboard(' ')
+    expect(screen.getByRole('switch')).not.toBeChecked()
+    expect(player.play).not.toHaveBeenCalled()
   })
 })
 

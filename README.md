@@ -125,6 +125,10 @@ yarn app          # into out/mac-arm64/Needle.app
 yarn dmg          # the same as a file to install from
 ```
 
-[`mac-app.yml`](.github/workflows/mac-app.yml) adds the Mac app to every release. Version tags must not have leading zeros: `v27.1.1`, not `v27.01.1`.
+### A new release
+
+1. Write the release on GitHub and press **Save draft**. The tag must not have leading zeros: `v27.1.1`, not `v27.01.1`.
+2. In the Actions tab, run **Build the Mac app** ([`mac-app.yml`](.github/workflows/mac-app.yml)). After about three minutes, `Needle-mac.dmg` is in the draft.
+3. Press **Publish release**. Nothing can be added after that, so check that the file is there.
 
 The web version is published to GitHub Pages by [`deploy.yml`](.github/workflows/deploy.yml) with every release, or by hand from the Actions tab. The path `/needle-vinyl-player/` is the `base` in [`vite.config.ts`](vite.config.ts). The full address is also in [`index.html`](index.html) and [`public/sitemap.xml`](public/sitemap.xml).

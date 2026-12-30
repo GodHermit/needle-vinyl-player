@@ -1,25 +1,50 @@
-# Builds the Mac app and adds it to the release as Needle-mac.dmg.
-# It is not signed with an Apple certificate, so nothing secret is needed here.
+# Builds the Mac app and puts it into the release that is being prepared, as Needle-mac.dmg.
+#
+# 1. Write the new release on GitHub, and save it as a draft.
+# 2. Run this by hand.
+# 3. Publish the draft. That also deploys the web version (deploy.yml).
+#
+# In this order, because nothing can be added to a release once it is published.
+# The app is not signed with an Apple certificate, so nothing secret is needed here.
 name: Build the Mac app
 
 on:
-  # Runs on every stable release
-  release:
-    types: [released]
-
-  # By hand it only builds the app, to download from the run
+  # Without a draft it only builds the app, to download from the run
   workflow_dispatch:
 
 permissions:
+  # For the draft, which nobody else can see
   contents: write
 
 jobs:
   build:
     # Apple silicon, like the app
     runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Find the draft
+        id: draft
+        run: |
+          tags=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')
+          if [ -z "$tags" ]; then
+            echo "::notice::There is no draft of a release, so the app is only kept with this run."
+            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          if [ "$(echo "$tags" | wc -l)" -ne 1 ]; then
+            echo "::error::There is more than one draft: $(echo $tags). Delete the ones you do not need."
+            exit 1
+          fi
+          if ! echo "$tags" | grep -qE '^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$'; then
+            echo "::error::The tag of the draft is '$tags'. It has to look like v27.1.1, without zeros in front."
+            exit 1
+          fi
+          echo "tag=$tags" >> "$GITHUB_OUTPUT"
+          echo "version=${tags#v}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -40,19 +65,19 @@ jobs:
       - name: Build
         working-directory: desktop
         env:
-          TAG: ${{ github.event.release.tag_name || 'v0.0.0' }}
-        run: yarn dmg -c.extraMetadata.version="${TAG#v}"
+          VERSION: ${{ steps.draft.outputs.version }}
+        run: yarn dmg -c.extraMetadata.version="$VERSION"
 
       - name: Keep it with this run
-        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v5
         with:
           name: Needle-mac
           path: desktop/out/Needle-mac.dmg
 
-      - name: Add it to the release
-        if: github.event_name == 'release'
+      - name: Add it to the draft
+        if: steps.draft.outputs.tag
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" desktop/out/Needle-mac.dmg --clobber
+          TAG: ${{ steps.draft.outputs.tag }}
+        run: |
+          gh release upload "$TAG" desktop/out/Needle-mac.dmg --clobber
+          echo "Needle-mac.dmg is in the draft of $TAG. Now publish it." >> "$GITHUB_STEP_SUMMARY"

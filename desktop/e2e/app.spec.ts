@@ -86,6 +86,9 @@ test('gives the page nothing but what it needs', async ({ needle: { app, page } 
 })
 
 test('has a title bar in the colour of the page, and follows its theme', async ({ needle: { app, page } }) => {
+  // It is this app.
+  await expect(page.getByRole('link', { name: 'Needle on GitHub' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mac app' })).toBeHidden()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('radio', { name: 'Dark' }).click()
   await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')

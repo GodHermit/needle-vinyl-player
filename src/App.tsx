@@ -2,6 +2,7 @@ import { BasicMode } from './components/basic-mode'
 import { Details } from './components/details'
 import { HowItWorks } from './components/how-it-works'
 import { Outputs } from './components/outputs'
+import { PageActions } from './components/page-actions'
 import { PageFooter } from './components/page-footer'
 import { PageHeader } from './components/page-header'
 import { PlayerPanel } from './components/player-panel'
@@ -9,7 +10,6 @@ import { Kbd } from './components/ui'
 import { TitleBar } from './components/title-bar'
 import { UpdateNotice } from './components/update-notice'
 import { useSpaceKey } from './components/use-space-key'
-import { ViewSettings } from './components/view-settings'
 import { DESKTOP } from './platform'
 
 /** Bootstrap `.container`, without its widest steps: 540/720/960/1040px. */
@@ -21,8 +21,8 @@ export default function App() {
   return (
     <>
       {DESKTOP && <TitleBar />}
-      <div className={`${container} relative pt-12`}>
-        <ViewSettings className="absolute top-3 right-3" />
+      <div className={`${container} relative pt-16 sm:pt-12`}>
+        <PageActions className="absolute top-3 right-3" />
         <PageHeader />
         <main>
           <BasicMode className="mb-2" />

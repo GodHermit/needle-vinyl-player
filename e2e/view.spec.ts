@@ -41,3 +41,33 @@ test('follows the system, and keeps a chosen theme and hidden instructions', asy
   await expect(page.getByText('1. Plug in')).toBeHidden()
   await expect.poll(() => colours(page)).toEqual(DARK)
 })
+
+test('downloads the Mac app and shows how to open it, while the page stays', async ({ page, context }) => {
+  // Not from GitHub, but answered the way GitHub does.
+  let asked = 0
+  await context.route('https://github.com/**/Needle-mac.dmg', (route) => {
+    asked++
+    return route.fulfill({
+      headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename=Needle-mac.dmg' },
+      body: 'dmg',
+    })
+  })
+  await page.goto('./')
+  const button = page.getByRole('button', { name: 'Mac app' })
+  await button.click()
+  const dialog = page.getByRole('dialog', { name: 'Needle for Mac' })
+  await expect(dialog.getByText('Open Anyway')).toBeVisible()
+  await expect.poll(() => asked).toBe(1)
+  await page.screenshot({ path: 'test-results/mac-app.png' })
+  // Space belongs to the window, and Escape closes it.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(button).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Needle' })).toBeVisible()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.screenshot({ path: 'test-results/mac-app-phone-header.png' })
+  await button.click()
+  await expect(dialog).toBeVisible()
+  await page.screenshot({ path: 'test-results/mac-app-phone.png' })
+})

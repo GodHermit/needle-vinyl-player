@@ -3,7 +3,7 @@
   "productName": "Needle",
   "private": true,
   "version": "0.0.0",
-  "description": "Listen to your turntable through any output.",
+  "description": "Your USB turntable, on any speakers or headphones.",
   "author": "Oleh Proidakov",
   "type": "module",
   "main": "dist/main.cjs",

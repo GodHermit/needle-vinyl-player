@@ -61,7 +61,7 @@ export function MacApp() {
           ))}
         </ol>
         <p className="mt-5 mb-0 text-sm text-muted">
-          It adds Spatial Audio and more control over the output.{' '}
+          It adds Spatial Audio for AirPods and more control over the output.{' '}
           <a href={`${REPOSITORY}#the-mac-app`} target="_blank" rel="noopener noreferrer">
             Compare it with the browser
           </a>

@@ -346,7 +346,7 @@ describe('settings', () => {
     await userEvent.click(instructions)
     expect(screen.queryByText('1. Plug in')).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing is recorded or sent/)).not.toBeInTheDocument()
-    expect(screen.getByText('Listen to your turntable through any output.')).toBeInTheDocument()
+    expect(screen.getByText('Your USB turntable, on any speakers or headphones.')).toBeInTheDocument()
     await userEvent.click(instructions)
     expect(screen.getByText('1. Plug in')).toBeInTheDocument()
   })

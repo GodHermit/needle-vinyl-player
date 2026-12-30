@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Needle",
   "short_name": "Needle",
-  "description": "Listen to your USB turntable through any output, in your browser.",
+  "description": "Plays a USB turntable on your headphones or speakers, wired or Bluetooth.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

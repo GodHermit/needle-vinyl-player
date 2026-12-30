@@ -9,7 +9,7 @@ describe('PageHeader', () => {
     const title = screen.getByRole('heading', { level: 1, name: 'Needle' })
     expect(title.className).toContain('font-light')
     expect(title.className).toContain('text-[calc(1.625rem+4.5vw)]')
-    expect(screen.getByText('Listen to your turntable through any output.')).toBeInTheDocument()
+    expect(screen.getByText('Your USB turntable, on any speakers or headphones.')).toBeInTheDocument()
   })
 
   it('explains what the app does and how to use it', () => {

@@ -85,6 +85,25 @@ export function WayChoice({ className }: { className?: string }) {
         })}
       </ChoiceGroup>
       <Notices>{wayNotice(way, state, name)}</Notices>
+      {way === 'spatial' && (
+        <div className="mt-4">
+          <SwitchRow
+            label="Left and right from the sides"
+            text={settings.sides ? 'As if one speaker stood on each side of you.' : 'As if two speakers stood in front of you.'}
+            info={
+              <>
+                <p>
+                  On, the left side of the record comes from your left and the right side from your right. Off, both come
+                  from in front of you, as macOS does it with stereo.
+                </p>
+                <p>What both sides play, often the voice, is in the middle either way.</p>
+              </>
+            }
+            checked={settings.sides}
+            onChange={(sides) => setOutputSettings({ sides })}
+          />
+        </div>
+      )}
     </section>
   )
 }

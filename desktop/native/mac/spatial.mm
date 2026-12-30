@@ -8,9 +8,11 @@ static constexpr int BLOCK = 480;
 static constexpr uint64_t FEED_EVERY = 10 * NSEC_PER_MSEC;
 
 struct SpatialOutput::Player {
-  explicit Player(Pipeline& pipeline) : pipeline(pipeline) {}
+  Player(Pipeline& pipeline, bool sides) : pipeline(pipeline), channels(sides ? 8 : 2), first(sides ? 4 : 0) {}
 
   Pipeline& pipeline;
+  /** The sides are two of the channels of a 7.1 film: L R C LFE Ls Rs Rls Rrs. The others stay silent. */
+  const int channels, first;
   AVSampleBufferAudioRenderer* renderer = nil;
   AVSampleBufferRenderSynchronizer* clock = nil;
   CMAudioFormatDescriptionRef format = nullptr;
@@ -54,17 +56,18 @@ struct SpatialOutput::Player {
   }
 
   void enqueue() {
-    constexpr size_t BYTES = BLOCK * 2 * sizeof(float);
+    const size_t bytes = size_t(BLOCK * channels) * sizeof(float);
     CMBlockBufferRef block = nullptr;
-    if (CMBlockBufferCreateWithMemoryBlock(nullptr, nullptr, BYTES, nullptr, nullptr, 0, BYTES, kCMBlockBufferAssureMemoryNowFlag, &block) != noErr) return;
+    if (CMBlockBufferCreateWithMemoryBlock(nullptr, nullptr, bytes, nullptr, nullptr, 0, bytes, kCMBlockBufferAssureMemoryNowFlag, &block) != noErr) return;
     char* data = nullptr;
     CMBlockBufferGetDataPointer(block, 0, nullptr, nullptr, &data);
     float left[BLOCK], right[BLOCK];
     pipeline.output(left, right, BLOCK, double(written));
     auto* samples = reinterpret_cast<float*>(data);
+    std::fill_n(samples, BLOCK * channels, 0.f);
     for (int i = 0; i < BLOCK; i++) {
-      samples[2 * i] = left[i];
-      samples[2 * i + 1] = right[i];
+      samples[channels * i + first] = left[i];
+      samples[channels * i + first + 1] = right[i];
     }
     CMSampleBufferRef sample = nullptr;
     if (CMAudioSampleBufferCreateReadyWithPacketDescriptions(nullptr, block, format, BLOCK, CMTimeMake(written, int32_t(pipeline.rate)),
@@ -77,7 +80,8 @@ struct SpatialOutput::Player {
   }
 };
 
-SpatialOutput::SpatialOutput(AudioDeviceID device, Pipeline& pipeline) : Output(device), player_(std::make_unique<Player>(pipeline)) {
+SpatialOutput::SpatialOutput(AudioDeviceID device, Pipeline& pipeline, bool sides)
+    : Output(device), player_(std::make_unique<Player>(pipeline, sides)) {
   if (hardware::taken(device)) throw Failure("output", "another app has the output for itself");
   @autoreleasepool {
     start();
@@ -86,10 +90,11 @@ SpatialOutput::SpatialOutput(AudioDeviceID device, Pipeline& pipeline) : Output(
 
 void SpatialOutput::start() {
   auto* player = player_.get();
-  const AudioStreamBasicDescription stereo = {player->pipeline.rate, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked, 8, 1, 8, 2, 32, 0};
+  const UInt32 channels = UInt32(player->channels), frame = channels * sizeof(float);
+  const AudioStreamBasicDescription format = {player->pipeline.rate, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked, frame, 1, frame, channels, 32, 0};
   AudioChannelLayout layout = {};
-  layout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo;
-  if (CMAudioFormatDescriptionCreate(nullptr, &stereo, sizeof layout, &layout, 0, nullptr, nullptr, &player->format) != noErr)
+  layout.mChannelLayoutTag = channels == 2 ? kAudioChannelLayoutTag_Stereo : kAudioChannelLayoutTag_MPEG_7_1_C;
+  if (CMAudioFormatDescriptionCreate(nullptr, &format, sizeof layout, &layout, 0, nullptr, nullptr, &player->format) != noErr)
     throw Failure("output", "macOS does not take this format");
   player->renderer = [AVSampleBufferAudioRenderer new];
   // Without this, the sound menu says "Not Available".

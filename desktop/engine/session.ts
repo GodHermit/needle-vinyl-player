@@ -108,10 +108,11 @@ export class EngineSession {
 
   /** Changes what can be changed while it plays, with a short silence if needed. */
   setSettings(settings: OutputSettings): void {
-    const { way, matchRate } = this.settings
+    const { way, matchRate, sides } = this.settings
     this.settings = settings
     this.applyVolume()
-    if (settings.way === way && settings.matchRate === matchRate) return
+    const moved = settings.way === 'spatial' && settings.sides !== sides
+    if (settings.way === way && settings.matchRate === matchRate && !moved) return
     this.way = null
     this.change(() => this.switchOutput())
   }
@@ -215,7 +216,7 @@ export class EngineSession {
   /** Prepares the output itself, then plays on it. */
   private async openOutput(): Promise<void> {
     this.way = null
-    const { way, matchRate } = this.settings
+    const { way, matchRate, sides } = this.settings
     // Claimed, the default output would no longer be the default, and Needle would follow it away.
     const exclusive = way === 'exclusive' && this.options.sinkId !== ''
     // First, because it may bring another default output back, which is then the one to play on.
@@ -224,7 +225,7 @@ export class EngineSession {
     const uid = this.wantedOutput()
     const alone = await this.device.prepare(uid, matchRate ? this.rate : null, exclusive)
     this.assertOpen()
-    this.hardware.setOutput(uid, way === 'spatial')
+    this.hardware.setOutput(uid, way === 'spatial', sides)
     this.uid = uid
     this.hasVolume = this.hardware.deviceVolume(uid) !== null
     this.mono = this.hardware.health()?.outputMono ?? false

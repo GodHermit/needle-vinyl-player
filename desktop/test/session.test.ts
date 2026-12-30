@@ -51,10 +51,10 @@ function fakeHardware() {
       world.done.push('close')
     },
     closeOutput: () => void (world.open!.output = ''),
-    setOutput: (uid, spatial) => {
+    setOutput: (uid, spatial, sides) => {
       if (world.open!.output) throw new Error('two outputs')
       if (!world.devices.some((d) => d.uid === uid)) throw Object.assign(new Error('gone'), { kind: 'output' })
-      world.done.push(`${spatial ? 'spatial' : 'output'} ${uid} at volume ${world.volume}`)
+      world.done.push(`${spatial ? (sides ? 'sides' : 'spatial') : 'output'} ${uid} at volume ${world.volume}`)
       world.open!.output = uid
     },
     setVolume: (gain) => (world.volume = gain),
@@ -103,7 +103,7 @@ function fakeHardware() {
   return { world, hardware }
 }
 
-const PLAIN: OutputSettings = { way: 'direct', matchRate: false, ownVolume: false }
+const PLAIN: OutputSettings = { way: 'direct', sides: false, matchRate: false, ownVolume: false }
 
 function setup({ sinkId = '', visible = true, settings = PLAIN } = {}) {
   const { world, hardware } = fakeHardware()
@@ -324,6 +324,15 @@ describe('EngineSession on an output of its own', () => {
       'give back pods',
       'output pods at volume 0',
     ])
+  })
+
+  it('moves left and right to the sides, but only with Spatial Audio', async () => {
+    const all = await playing({ settings: { ...PLAIN, way: 'spatial' } })
+    await change(all, { way: 'spatial', sides: true })
+    await change(all, { way: 'direct', sides: true })
+    all.session.setSettings({ ...PLAIN, sides: false })
+    await pass(1500)
+    expect(all.world.done).toEqual(['open usb', ...['spatial', 'sides', 'output'].map((how) => `${how} speakers at volume 0`)])
   })
 
   it('never takes the default output of the system for itself', async () => {

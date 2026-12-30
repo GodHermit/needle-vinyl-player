@@ -51,7 +51,8 @@ export interface Hardware {
   open: (options: { input: string; bufferSeconds: number; tone: ToneSettings }) => { rate: number; channels: number }
   close: () => void
   closeOutput: () => void
-  setOutput: (uid: string, spatial: boolean) => void
+  /** `sides`: with Spatial Audio, left and right come from beside the listener instead of in front. */
+  setOutput: (uid: string, spatial: boolean, sides: boolean) => void
   setVolume: (gain: number) => void
   setTone: (tone: ToneSettings) => void
   setBuffer: (seconds: number) => void

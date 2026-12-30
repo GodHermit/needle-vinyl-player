@@ -84,7 +84,8 @@ class DirectOutput : public Output, private Stream {
 /** Through the part of macOS that can place the music around the listener. What it does is chosen in the sound menu. */
 class SpatialOutput : public Output {
  public:
-  SpatialOutput(AudioDeviceID device, Pipeline& pipeline);
+  /** `sides`: left and right come from beside the listener. Otherwise from in front, like two speakers. */
+  SpatialOutput(AudioDeviceID device, Pipeline& pipeline, bool sides);
   ~SpatialOutput() override;
   double waitingSeconds() const override;
 

@@ -22,20 +22,20 @@ vi.mock('./store', () => {
   }
 })
 
-const DEFAULTS = { way: 'direct', matchRate: true, ownVolume: false }
+const DEFAULTS = { way: 'direct', sides: true, matchRate: true, ownVolume: false }
 
 afterEach(() => localStorage.clear())
 
 describe('loadOutputSettings', () => {
   it('reads what was saved', () => {
-    const settings = { way: 'spatial', matchRate: false, ownVolume: true }
+    const settings = { way: 'spatial', sides: false, matchRate: false, ownVolume: true }
     localStorage.setItem('needle-output', JSON.stringify(settings))
     expect(loadOutputSettings()).toEqual(settings)
   })
 
   it('falls back to the defaults', () => {
     expect(loadOutputSettings()).toEqual(DEFAULTS)
-    for (const damaged of ['{"way', 'null', '7', '{"way":"loud","matchRate":"no","ownVolume":1}']) {
+    for (const damaged of ['{"way', 'null', '7', '{"way":"loud","sides":0,"matchRate":"no","ownVolume":1}']) {
       localStorage.setItem('needle-output', damaged)
       expect(loadOutputSettings()).toEqual(DEFAULTS)
     }
@@ -55,7 +55,7 @@ describe('connectOutput', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] })
-    useOutput.setState({ settings: { way: 'direct', matchRate: true, ownVolume: true }, state: null })
+    useOutput.setState({ settings: { way: 'direct', sides: true, matchRate: true, ownVolume: true }, state: null })
     player.setVolume(100)
     void player.selectOutput('pods')
     connectOutput(link)
@@ -71,7 +71,7 @@ describe('connectOutput', () => {
     expect(link.tell).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'settings', sinkId: '', gain: 1 }))
     setOutputSettings({ way: 'spatial' })
     expect(link.tell).toHaveBeenLastCalledWith(
-      expect.objectContaining({ settings: { way: 'spatial', matchRate: true, ownVolume: true } }),
+      expect.objectContaining({ settings: { way: 'spatial', sides: true, matchRate: true, ownVolume: true } }),
     )
     expect(loadOutputSettings().way).toBe('spatial')
   })

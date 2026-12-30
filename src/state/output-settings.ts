@@ -22,6 +22,7 @@ export function loadOutputSettings(): OutputSettings {
   }
   return {
     way: WAYS.find((way) => way === saved?.way) ?? 'direct',
+    sides: saved?.sides !== false,
     matchRate: saved?.matchRate !== false,
     ownVolume: saved?.ownVolume === true,
   }

@@ -231,14 +231,14 @@ static Js closeOutput(const CallbackInfo& info) {
   return info.Env().Undefined();
 }
 
-/** (uid, spatial): goes to another output. */
+/** (uid, spatial, sides): goes to another output. */
 static Js setOutput(const CallbackInfo& info) {
   if (!playing) return info.Env().Undefined();
   try {
     playing->output.reset();
     playing->pipeline->restart();
     const auto device = outputOf(info[0]);
-    if (info[1].ToBoolean()) playing->output = std::make_unique<SpatialOutput>(device, *playing->pipeline);
+    if (info[1].ToBoolean()) playing->output = std::make_unique<SpatialOutput>(device, *playing->pipeline, info[2].ToBoolean());
     else playing->output = std::make_unique<DirectOutput>(device, *playing->pipeline);
   } catch (const Failure& failure) {
     follow();

@@ -31,7 +31,7 @@ let sinkId = ''
 /** There is one set of devices, so a session opens only after all before it have closed. */
 let closing: Promise<unknown> = Promise.resolve()
 
-const LEAVE_ALONE: OutputSettings = { way: 'direct', matchRate: false, ownVolume: false }
+const LEAVE_ALONE: OutputSettings = { way: 'direct', sides: false, matchRate: false, ownVolume: false }
 
 function send(message: EngineMessage): void {
   port?.postMessage(message)

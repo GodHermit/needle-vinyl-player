@@ -55,7 +55,7 @@ describe('EngineLink', () => {
 
   it('tells every new process what it has to know', async () => {
     const { ports, link } = setup()
-    const settings = { way: 'spatial', matchRate: true, ownVolume: false } as const
+    const settings = { way: 'spatial', sides: true, matchRate: true, ownVolume: false } as const
     link.tell({ type: 'visible', visible: true })
     link.tell({ type: 'settings', settings, sinkId: '', gain: 1 })
     await link.ask({ type: 'devices' })

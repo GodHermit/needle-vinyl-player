@@ -17,6 +17,8 @@ export type Way = (typeof WAYS)[number]
 /** What only the Mac app can do with an output. */
 export interface OutputSettings {
   way: Way
+  /** With Spatial Audio: left and right come from beside the listener. Otherwise from in front. */
+  sides: boolean
   /** While a record plays, the output runs at the sample rate of the turntable. */
   matchRate: boolean
   /** The volume of the output itself is used, and Needle passes the music on at full level. */

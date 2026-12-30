@@ -13,7 +13,8 @@
     "typecheck": "node ../node_modules/typescript/bin/tsc -p .",
     "test": "node ../node_modules/vitest/vitest.mjs run",
     "test:e2e": "node build.mjs && node ../node_modules/@playwright/test/cli.js test",
-    "app": "node build.mjs && electron-builder --mac dir"
+    "app": "node build.mjs && electron-builder --mac dir",
+    "dmg": "node build.mjs && electron-builder --mac dmg"
   },
   "devDependencies": {
     "electron": "45.8.3",

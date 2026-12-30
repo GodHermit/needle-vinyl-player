@@ -32,6 +32,7 @@ mac:
   extendInfo:
     NSMicrophoneUsageDescription: Needle plays your turntable. macOS calls every audio input a microphone.
 dmg:
-  artifactName: Needle-${version}-mac.${ext}
+  # Without the version, so that the link in the README always leads to the newest one.
+  artifactName: Needle-mac.${ext}
   # Only the app itself can be signed.
   sign: false

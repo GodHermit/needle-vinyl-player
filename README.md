@@ -4,7 +4,10 @@ Needle plays a USB turntable on your headphones or speakers, wired or Bluetooth,
 
 **[Open Needle](https://projects.olehproidakov.com/needle-vinyl-player/)** in the browser, or get the [Mac app](#the-mac-app) with Spatial Audio for AirPods and more control over the output.
 
-![Needle playing a record: the turntable and sound menus, the live equalizer with the sound drawn as a line, the Stop button and the volume](docs/screenshots/player.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/player-dark.png">
+  <img src="docs/screenshots/player.png" alt="Needle playing a record: the turntable and sound menus, the live equalizer with the sound drawn as a line, the Stop button, the volume, and the outputs to play through, with AirPods chosen">
+</picture>
 
 Needle only listens. It does not record, has no accounts, and sends nothing over the internet.
 

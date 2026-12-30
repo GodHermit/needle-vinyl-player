@@ -52,9 +52,15 @@ export type WorkerMessage =
 
 export type CaptureWarning = 'echo-cancellation' | 'noise-suppression' | 'auto-gain' | 'voice-isolation' | 'mono'
 
+/** What plays the sound. Each names the devices in its own way. */
+export type Engine = 'browser' | 'native'
+
 export interface SessionInfo {
-  /** `basic` without a buffer of our own: switched off, or the browser has no MediaStreamTrackProcessor. */
-  mode: 'full' | 'basic'
+  /**
+   * `basic` without a buffer of our own: switched off, or the browser has no MediaStreamTrackProcessor.
+   * `native` past the browser.
+   */
+  mode: 'full' | 'basic' | 'native'
   /** Sample rate of the captured audio; null when a browser in basic mode does not tell. */
   inputRate: number | null
   /** Sample rate the app runs at. */

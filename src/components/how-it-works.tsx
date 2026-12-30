@@ -10,10 +10,13 @@ import {
 } from '../lib/audio/constants'
 import { BANDS, TONE_RANGE_DB } from '../lib/audio/tone'
 import { cn } from '../lib/cn'
+import { DESKTOP } from '../platform'
 
 const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`
 /** A real minus sign, as elsewhere on the page. */
 const QUIET_LEVEL = `−${Math.round(-20 * Math.log10(QUIET_PEAK))} dBFS`
+
+// Sentences that differ in the Mac app are whole strings: in pieces, the browser places the letters differently.
 
 /** What the sound is at each stage. */
 const FORMATS: [stage: string, format: string][] = [
@@ -72,7 +75,7 @@ const TOPICS: Topic[] = [
           bit faster. Over a whole side that adds up. The buffer takes up the difference, and Needle evens it out in a
           quiet moment, such as the pause between two songs.
         </p>
-        <p>In Chrome on a computer you can make the buffer shorter or longer under “Show details”.</p>
+        <p>{`${DESKTOP ? 'You' : 'In Chrome on a computer you'} can make the buffer shorter or longer under “Show details”.`}</p>
       </>
     ),
   },
@@ -99,13 +102,14 @@ const TOPICS: Topic[] = [
     body: (
       <>
         <p>
-          Browsers have only one permission for all audio inputs, and they call it “microphone”. Needle needs it to hear
-          the turntable. It never picks a microphone for you, and it closes the input when you press Stop.
+          {`${DESKTOP ? 'macOS has only one permission for all audio inputs, and it calls' : 'Browsers have only one permission for all audio inputs, and they call'}
+          it “microphone”. Needle needs it to hear the turntable. It never picks a microphone for you, and it closes the
+          input when you press Stop.`}
         </p>
         <p>
-          The music goes from the input to the output and is then forgotten. Needle does not record it or send it
-          anywhere. Only your settings are saved, in this browser: the devices and their names, the sound, the volume,
-          the buffer and how the page looks.
+          {`The music goes from the input to the output and is then forgotten. Needle does not record it or send it
+          anywhere. Only your settings are saved, ${DESKTOP ? 'on this Mac' : 'in this browser'}: the devices and their
+          names, the sound, the volume, the buffer and how the page looks.`}
         </p>
       </>
     ),
@@ -128,10 +132,14 @@ const TOPICS: Topic[] = [
             Move the speaker closer or use a cable. A longer buffer does not help here.
           </li>
         </ul>
-        <p>
-          These numbers are complete only in Chrome on a computer, with the buffer on. Other browsers do not let Needle
-          count every gap.
-        </p>
+        {DESKTOP ? (
+          <p>These numbers are complete only with the buffer on.</p>
+        ) : (
+          <p>
+            These numbers are complete only in Chrome on a computer, with the buffer on. Other browsers do not let Needle
+            count every gap.
+          </p>
+        )}
       </>
     ),
   },
@@ -189,8 +197,8 @@ const TOPICS: Topic[] = [
     body: (
       <>
         <p>
-          In Chrome on a computer, with Flat and 100% volume, Needle sends out the same samples it receives. Quality is
-          lost mostly before and after it.
+          {`${DESKTOP ? 'With' : 'In Chrome on a computer, with'} Flat and 100% volume, Needle sends out the same samples
+          it receives. Quality is lost mostly before and after it.`}
         </p>
         <h4>Before Needle</h4>
         <ul>

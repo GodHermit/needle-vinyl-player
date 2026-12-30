@@ -7,6 +7,9 @@ export const BUFFER_SECONDS = { off: 0, tiny: 0.1, short: 0.3, normal: 0.6, long
 
 export type BufferSize = keyof typeof BUFFER_SECONDS
 
+/** From none to the longest. */
+export const BUFFER_SIZES = Object.keys(BUFFER_SECONDS) as BufferSize[]
+
 /** The most the ring buffer holds, whatever its setting. */
 export const BUFFER_CAPACITY_SECONDS = 3
 

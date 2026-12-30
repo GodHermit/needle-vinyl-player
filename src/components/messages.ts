@@ -3,6 +3,7 @@ import type { AudioDevice } from '../lib/audio/devices'
 import type { PlayerState } from '../lib/audio/player'
 import type { FailureKind } from '../lib/audio/session'
 import type { CaptureWarning } from '../lib/audio/types'
+import { DESKTOP } from '../platform'
 
 /** All sentences the interface chooses between. Each says what is going on and what to do next. */
 
@@ -12,7 +13,7 @@ const FAILURES: Record<Exclude<FailureKind, 'permission'>, string> = {
   'input-busy': 'Another app is using the turntable. Close that app, then press Play.',
   'input-silent': 'The turntable sends no sound. Unplug it, plug it in again, then press Play.',
   output: 'The output did not start. Choose another one, then press Play.',
-  unknown: 'Something went wrong. Press Play to try again. If it fails again, reload the page.',
+  unknown: `Something went wrong. Press Play to try again. If it fails again, ${DESKTOP ? 'restart Needle' : 'reload the page'}.`,
 }
 
 const deviceName = (devices: AudioDevice[], id: string | null) => devices.find((d) => d.id === id)?.label
@@ -35,9 +36,11 @@ export function statusMessage(
       }
       return state.failure
         ? 'The audio input did not open. Close other apps that use it, then press the button again.'
-        : 'Plug in the turntable, then allow audio input. The browser will call it a microphone.'
+        : `Plug in the turntable, then allow audio input. ${DESKTOP ? 'macOS' : 'The browser'} will call it a microphone.`
     case 'permission-denied':
-      return 'Audio input is blocked. Allow the microphone for this site in the address bar and in System Settings, then press the button again.'
+      return DESKTOP
+        ? 'Audio input is blocked. In System Settings, open Privacy & Security, then Microphone, and allow Needle. Then restart Needle.'
+        : 'Audio input is blocked. Allow the microphone for this site in the address bar and in System Settings, then press the button again.'
     case 'no-turntable':
       return 'No turntable found. Connect it by USB, or choose another input.'
     case 'ready':
@@ -80,7 +83,9 @@ export function inputNotices(state: Pick<PlayerState, 'inputs' | 'inputId' | 'in
   if (processing.length > 0) {
     const advice = warnings.includes('voice-isolation')
       ? 'Set the macOS microphone mode to Standard.'
-      : 'Try another browser, such as Chrome.'
+      : DESKTOP
+        ? 'Restart Needle.'
+        : 'Try another browser, such as Chrome.'
     notices.push(`Something still changes the sound: ${processing.join(', ')}. ${advice}`)
   }
   if (warnings.includes('mono')) notices.push('This input is mono, so both sides play the same.')

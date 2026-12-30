@@ -21,10 +21,10 @@ const BUFFER_NAMES: Record<BufferSize, string> = {
   normal: 'Normal',
   long: 'Long',
 }
-const BUFFER_OPTIONS = (Object.keys(BUFFER_NAMES) as BufferSize[]).map((size) => ({
+const bufferOption = (size: BufferSize) => ({
   value: size,
   label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms${BUFFER_SECONDS[size] < BUFFER_SECONDS.short ? ', may click' : ''})`,
-}))
+})
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -59,7 +59,7 @@ function Buffer() {
         id="buffer"
         value={buffer}
         onValueChange={(size) => void player.setBuffer(size as BufferSize)}
-        options={BUFFER_OPTIONS}
+        options={player.bufferSizes.map(bufferOption)}
         disabled={!player.canSetBuffer}
       />
       {!player.canSetBuffer && <p className="mt-1 text-sm text-muted">This browser manages the buffer itself.</p>}

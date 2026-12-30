@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerState } from '../lib/audio/player'
-import type { FailureKind } from '../lib/audio/session'
+import type { FailureKind } from '../lib/audio/failure'
 import type { SessionInfo } from '../lib/audio/types'
 import type { Status } from '../lib/audio/status'
 import { inputNotices, outputNotices, statusMessage } from './messages'

@@ -6,7 +6,7 @@ import { PageHeader } from './components/page-header'
 
 vi.mock('./platform', () => ({ DESKTOP: true }))
 
-const WEB_ONLY = /your browser|this browser|browsers have|in chrome|this site|address bar|reload the page/i
+const WEB_ONLY = /your browser|this browser|browsers have|in chrome|this site|address bar|reload the page|the browser|browser to needle|worklet|MediaStream/i
 
 it('does not send users of the Mac app to browser settings', () => {
   const base = { failure: null, outputs: [], outputId: 'default' }
@@ -30,9 +30,11 @@ it('talks about the Mac where the web version talks about the browser', () => {
   expect(screen.getByText(/Everything happens on your Mac/)).toBeInTheDocument()
 
   render(<HowItWorks />)
-  for (const name of [/slightly late/, /asks for the microphone/, /clicks and gaps/, /quality is lost/]) {
+  for (const name of [/slightly late/, /asks for the microphone/, /clicks and gaps/, /quality is lost/, /your headphones/, /path of the sound/]) {
     const topic = screen.getByRole('button', { name })
     fireEvent.click(topic)
-    expect(screen.getByRole('region', { name })).not.toHaveTextContent(WEB_ONLY)
+    // Except where it explains the backup engine.
+    const text = screen.getByRole('region', { name }).textContent.replace(/Backup engine\..*$/, '')
+    expect(text).not.toMatch(WEB_ONLY)
   }
 })

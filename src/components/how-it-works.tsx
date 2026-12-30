@@ -21,8 +21,10 @@ const QUIET_LEVEL = `−${Math.round(-20 * Math.log10(QUIET_PEAK))} dBFS`
 /** What the sound is at each stage. */
 const FORMATS: [stage: string, format: string][] = [
   ['Turntable to computer', 'Uncompressed PCM over USB, usually 16-bit at 44.1 or 48 kHz'],
-  ['Browser to Needle', '32-bit float PCM at the sample rate of the turntable, in blocks of 10 ms'],
-  ['Buffer', `32-bit float stereo; ${Object.values(BUFFER_SECONDS).map((s) => (s === 0 ? 'off' : ms(s))).join(', ')}`],
+  DESKTOP
+    ? ['macOS to Needle', '32-bit float PCM at the sample rate of the turntable']
+    : ['Browser to Needle', '32-bit float PCM at the sample rate of the turntable, in blocks of 10 ms'],
+  ['Buffer', `32-bit float stereo; ${Object.values(BUFFER_SECONDS).filter((s) => !DESKTOP || s > 0).map((s) => (s === 0 ? 'off' : ms(s))).join(', ')}`],
   ['Sound and volume', '32-bit float, still at the sample rate of the turntable'],
   ['Needle to output', '32-bit float, converted to the sample rate of the output if that is different'],
   ['Bluetooth', 'Compressed by the system for the way through the air, usually as AAC or SBC'],
@@ -44,10 +46,17 @@ const TOPICS: Topic[] = [
           <strong>The turntable</strong> turns the groove into digital sound and sends it over USB. To the computer it
           is an audio input, just like a microphone.
         </li>
-        <li>
-          <strong>The browser</strong> hands that sound to Needle. Needle asks it to switch off everything made for
-          calls, such as noise suppression and automatic volume, because that spoils music.
-        </li>
+        {DESKTOP ? (
+          <li>
+            <strong>macOS</strong> hands that sound straight to Needle. Needle switches on nothing that is made for calls,
+            such as noise suppression and automatic volume, because that spoils music.
+          </li>
+        ) : (
+          <li>
+            <strong>The browser</strong> hands that sound to Needle. Needle asks it to switch off everything made for
+            calls, such as noise suppression and automatic volume, because that spoils music.
+          </li>
+        )}
         <li>
           <strong>The buffer</strong> holds a short piece of the music, so that small hiccups do not reach your ears.
         </li>
@@ -133,7 +142,7 @@ const TOPICS: Topic[] = [
           </li>
         </ul>
         {DESKTOP ? (
-          <p>These numbers are complete only with the buffer on.</p>
+          <p>Needle counts every gap it can see. What happens on the way through the air stays hidden from it.</p>
         ) : (
           <p>
             These numbers are complete only in Chrome on a computer, with the buffer on. Other browsers do not let Needle
@@ -164,15 +173,23 @@ const TOPICS: Topic[] = [
             ))}
           </tbody>
         </table>
+        {DESKTOP ? (
+          <p>
+            <strong>Capture.</strong> Core Audio, the sound system of macOS, delivers the samples to a process that does
+            nothing but sound, so a busy window cannot hold them up. Nothing is encoded or compressed on the way, and a
+            sample of up to 24 bits fits into a 32-bit float exactly.
+          </p>
+        ) : (
+          <p>
+            <strong>Capture.</strong> A MediaStreamTrackProcessor delivers the raw blocks to a worker, away from the page,
+            so a busy page does not lose any. The worker passes them straight to the audio thread. Nothing is encoded or
+            compressed on the way, and a 16-bit sample fits into a 32-bit float exactly.
+          </p>
+        )}
         <p>
-          <strong>Capture.</strong> A MediaStreamTrackProcessor delivers the raw blocks to a worker, away from the page,
-          so a busy page does not lose any. The worker passes them straight to the audio thread. Nothing is encoded or
-          compressed on the way, and a 16-bit sample fits into a 32-bit float exactly.
-        </p>
-        <p>
-          <strong>Buffer.</strong> An AudioWorklet writes at the pace of the turntable and reads at the pace of the
+          <strong>Buffer.</strong> {`${DESKTOP ? 'Needle' : 'An AudioWorklet'} writes at the pace of the turntable and reads at the pace of the
           output. Many players even out the two clocks by stretching the sound all the time. Needle leaves the samples
-          alone. It waits until the input has stayed below {QUIET_LEVEL} for at least {QUIET_SECONDS} seconds, then skips
+          alone. It waits until the input has stayed below `}{QUIET_LEVEL} for at least {QUIET_SECONDS} seconds, then skips
           or repeats a little with a crossfade of {ms(CROSSFADE_SECONDS)}.
         </p>
         <p>
@@ -183,11 +200,18 @@ const TOPICS: Topic[] = [
         <p>
           <strong>Live bars.</strong> They are measured on a side branch, so they cannot affect what you hear.
         </p>
-        <p>
-          <strong>Basic mode.</strong> Browsers without MediaStreamTrackProcessor connect the input themselves. They
-          handle the buffer, the clocks and the sample rate, and Needle cannot see how. With the buffer set to Off,
-          Chrome does the same.
-        </p>
+        {DESKTOP ? (
+          <p>
+            <strong>Backup engine.</strong> If the audio process does not start, the browser engine inside the app plays
+            the music, as on the web. Needle then says so at the top of the page.
+          </p>
+        ) : (
+          <p>
+            <strong>Basic mode.</strong> Browsers without MediaStreamTrackProcessor connect the input themselves. They
+            handle the buffer, the clocks and the sample rate, and Needle cannot see how. With the buffer set to Off,
+            Chrome does the same.
+          </p>
+        )}
       </>
     ),
   },
@@ -210,10 +234,12 @@ const TOPICS: Topic[] = [
             <strong>The system</strong> may change the input. On a Mac, set the microphone mode to Standard, because
             Voice Isolation removes parts of the music.
           </li>
-          <li>
-            <strong>The browser</strong> may receive only 16 bits per sample on some systems. That matters only for a
-            turntable that sends 24 bits.
-          </li>
+          {!DESKTOP && (
+            <li>
+              <strong>The browser</strong> may receive only 16 bits per sample on some systems. That matters only for a
+              turntable that sends 24 bits.
+            </li>
+          )}
         </ul>
         <h4>In Needle</h4>
         <ul>

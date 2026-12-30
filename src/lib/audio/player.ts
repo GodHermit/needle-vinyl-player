@@ -10,8 +10,9 @@ import {
 } from './devices'
 import type { AudioDevice, DeviceInfo, RememberedDevice } from './devices'
 import { DropoutMonitor } from './dropout-monitor'
-import { AudioFailure, asFailure } from './session'
-import type { AudioSession, FailureKind, SessionEvents, SessionOptions } from './session'
+import { AudioFailure, asFailure } from './failure'
+import type { FailureKind } from './failure'
+import type { AudioSession, SessionEvents, SessionOptions } from './session'
 import { ReportTotals } from './report-totals'
 import { SessionLog } from './session-log'
 import type { Spectrum } from './spectrum'
@@ -324,7 +325,14 @@ export class Player {
   private async refreshDevices(): Promise<void> {
     if (!this.hasAccess) return
     const refresh = ++this.refreshes
-    const devices = await this.env.enumerateDevices()
+    let devices: DeviceInfo[]
+    try {
+      devices = await this.env.enumerateDevices()
+    } catch (error) {
+      // Only the audio process of the Mac app can fail here.
+      if (refresh === this.refreshes) this.fail(error)
+      return
+    }
     if (refresh !== this.refreshes) return
 
     const inputs = listInputs(devices)

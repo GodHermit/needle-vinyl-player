@@ -7,6 +7,7 @@ import type { BufferSize } from '../lib/audio/constants'
 import { FIGURES } from '../lib/audio/session-log'
 import type { Figure } from '../lib/audio/session-log'
 import { cn } from '../lib/cn'
+import { DESKTOP } from '../platform'
 import { player, usePlayer } from '../state'
 import { loadDetails, saveDetails } from '../state/persistence'
 import { SectionLabel } from './section-label'
@@ -48,10 +49,14 @@ function Buffer() {
             turntable, but the music starts later.
           </p>
           <p>Choose Long if there are underruns. It cannot help with output dropouts.</p>
-          <p>
-            Very short and Off are for trying out. With Off only the little that the browser itself
-            keeps is left, and gaps before the output cannot be counted.
-          </p>
+          {!DESKTOP || player.bufferSizes.includes('off') ? (
+            <p>
+              Very short and Off are for trying out. With Off only the little that the browser itself
+              keeps is left, and gaps before the output cannot be counted.
+            </p>
+          ) : (
+            <p>Very short is for trying out.</p>
+          )}
         </>
       }
     >

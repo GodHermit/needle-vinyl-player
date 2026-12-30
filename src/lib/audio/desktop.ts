@@ -1,7 +1,7 @@
 import type { DesktopBridge } from '../desktop-bridge'
 import { browserEnvironment } from './browser'
+import { AudioFailure } from './failure'
 import type { PlayerEnvironment } from './player'
-import { AudioFailure } from './session'
 
 /** In the Mac app macOS decides about the microphone, and there is no address bar to ask in. */
 export function macAccess(

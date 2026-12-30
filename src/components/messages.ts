@@ -1,7 +1,7 @@
 import { displayName, inputKind, isBluetooth, mayFeedBack } from '../lib/audio/devices'
 import type { AudioDevice } from '../lib/audio/devices'
 import type { PlayerState } from '../lib/audio/player'
-import type { FailureKind } from '../lib/audio/session'
+import type { FailureKind } from '../lib/audio/failure'
 import type { CaptureWarning } from '../lib/audio/types'
 import { DESKTOP } from '../platform'
 

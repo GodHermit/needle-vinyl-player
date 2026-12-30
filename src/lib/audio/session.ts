@@ -1,5 +1,7 @@
 import { CAPTURE_QUEUE_BLOCKS, GAIN_RAMP_SECONDS } from './constants'
 import workletUrl from './output.worklet.ts?worker&url'
+import { AudioFailure, asFailure } from './failure'
+import type { FailureKind } from './failure'
 import { SpectrumTap } from './spectrum'
 import type { Spectrum } from './spectrum'
 import { ramp } from './tone'
@@ -15,23 +17,6 @@ import type {
   WorkletCommand,
   WorkletReport,
 } from './types'
-
-export type FailureKind =
-  | 'permission'
-  | 'input-missing'
-  | 'input-busy'
-  | 'input-silent'
-  | 'output'
-  | 'unknown'
-
-export class AudioFailure extends Error {
-  readonly kind: FailureKind
-
-  constructor(kind: FailureKind, cause?: unknown) {
-    super(`${kind}${cause === undefined ? '' : `: ${String(cause)}`}`, { cause })
-    this.kind = kind
-  }
-}
 
 export interface SessionOptions {
   inputId: string
@@ -390,10 +375,6 @@ export class Session implements AudioSession {
     this.output?.context.close().catch(() => {})
     this.output = null
   }
-}
-
-export function asFailure(error: unknown): AudioFailure {
-  return error instanceof AudioFailure ? error : new AudioFailure('unknown', error)
 }
 
 /** Ends exactly on `value`, so a gain of 1 really is 1 and leaves the samples alone. */

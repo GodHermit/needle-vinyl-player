@@ -1,5 +1,6 @@
 import { _electron as electron, expect, test as base } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import writeTone from '../../e2e/tone.ts'
@@ -11,12 +12,18 @@ const APP = fileURLToPath(new URL('..', import.meta.url))
 interface App {
   app: ElectronApplication
   page: Page
+  /** Pulls out cables; only with the simulated engine. */
+  simulate: (world: { missing?: string[]; defaultOutput?: string }) => void
 }
 
-/** The Mac app with settings of its own, and a turntable that plays a 440 Hz tone. */
-export const test = base.extend<{ needle: App }>({
-  // oxlint-disable-next-line no-empty-pattern
-  needle: async ({}, provide, info) => {
+/**
+ * The Mac app with settings of its own, and a turntable that plays a 440 Hz tone: one of
+ * desktop/engine/simulated.ts, or one of Chromium for the browser engine.
+ */
+export const test = base.extend<{ engine: 'simulated' | 'browser'; needle: App }>({
+  engine: ['simulated', { option: true }],
+  needle: async ({ engine }, provide, info) => {
+    const simulation = info.outputPath('simulation.json')
     writeTone()
     const app = await electron.launch({
       executablePath,
@@ -29,9 +36,15 @@ export const test = base.extend<{ needle: App }>({
         '--disable-features=AudioServiceSandbox',
         '--mute-audio',
       ],
-      env: { ...process.env, NEEDLE_TEST: '1' } as Record<string, string>,
+      env: {
+        ...process.env,
+        NEEDLE_TEST: '1',
+        NEEDLE_ENGINE: engine,
+        NEEDLE_SIMULATION: simulation,
+      } as Record<string, string>,
     })
-    await provide({ app, page: await app.firstWindow() })
+    const simulate: App['simulate'] = (world) => writeFileSync(simulation, JSON.stringify(world))
+    await provide({ app, page: await app.firstWindow(), simulate })
     await app.close()
   },
 })

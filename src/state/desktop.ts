@@ -10,7 +10,14 @@ export function connectDesktop(bridge: DesktopBridge): void {
     if (theme !== previous.theme) bridge.setTheme(theme)
   })
 
+  bridge.onMediaKey((key) => {
+    const stop = key === 'stop' || (key === 'toggle' && canStop(player.state.status))
+    void (stop ? player.stop() : player.play())
+  })
+
+  // After loading the page again, the app may still think that a record plays.
   let playing = false
+  bridge.setPlaying(playing)
   player.onState(({ status }) => {
     if (canStop(status) === playing) return
     playing = !playing

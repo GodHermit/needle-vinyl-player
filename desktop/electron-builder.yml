@@ -6,6 +6,10 @@ directories:
 files:
   - dist/**
   - package.json
+  # Only for the tests.
+  - '!dist/simulated.cjs'
+asarUnpack:
+  - '**/*.node'
 mac:
   category: public.app-category.music
   icon: resources/icon.png

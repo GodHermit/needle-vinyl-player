@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url'
 const here = (path) => fileURLToPath(new URL(path, import.meta.url))
 
 /** `output`: where the .node file goes. */
-export function buildNative(output) {
+export const buildNative = (output) => compile(['addon.mm', 'mac/hardware.mm', 'mac/streams.mm'].map(here), output)
+
+export function compile(sources, output) {
   mkdirSync(dirname(output), { recursive: true })
-  const sources = ['addon.mm', 'mac/hardware.mm', 'mac/streams.mm'].map((file) => here(file))
   const frameworks = ['Foundation', 'CoreAudio', 'AudioToolbox', 'MediaPlayer'].flatMap((name) => ['-framework', name])
   const headers = ['node-addon-api', 'node-api-headers/include'].flatMap((path) => ['-isystem', here(`../node_modules/${path}`)])
   // prettier-ignore

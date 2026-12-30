@@ -272,14 +272,20 @@ static Js health(const CallbackInfo& info) {
   return o;
 }
 
+/** Empty again when the app quits, because a key may still be pressed after that. Main thread only. */
+static std::optional<Napi::ThreadSafeFunction> mediaKeyPressed;
+
 /** Play/pause keys, buttons on headphones and "Now playing". Works only in the main process. */
 static Js onMediaKey(const CallbackInfo& info) {
-  auto call = Napi::ThreadSafeFunction::New(info.Env(), info[0].As<Function>(), "needle media keys", 0, 1);
-  call.Unref(info.Env());
+  mediaKeyPressed = Napi::ThreadSafeFunction::New(info.Env(), info[0].As<Function>(), "needle media keys", 0, 1);
+  mediaKeyPressed->Unref(info.Env());
+  info.Env().AddCleanupHook([] { mediaKeyPressed.reset(); });
   auto* center = MPRemoteCommandCenter.sharedCommandCenter;
-  const auto connect = [&](MPRemoteCommand* command, const char* name) {
+  // The blocks live on after this function, so they may refer to nothing in it.
+  const auto connect = [](MPRemoteCommand* command, const char* name) {
     [command addTargetWithHandler:^(MPRemoteCommandEvent*) {
-      call.NonBlockingCall([name](Napi::Env env, Function function) { function.Call({Napi::String::New(env, name)}); });
+      if (!mediaKeyPressed) return MPRemoteCommandHandlerStatusCommandFailed;
+      mediaKeyPressed->NonBlockingCall([name](Napi::Env env, Function function) { function.Call({Napi::String::New(env, name)}); });
       return MPRemoteCommandHandlerStatusSuccess;
     }];
   };

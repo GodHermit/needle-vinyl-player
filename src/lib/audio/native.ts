@@ -3,13 +3,15 @@ import { BUFFER_SIZES } from './constants'
 import { macAccess } from './desktop'
 import type { DeviceInfo } from './devices'
 import { AudioFailure } from './failure'
-import type { EngineCommand, EngineMessage } from './native-protocol'
+import type { EngineCommand, EngineMessage, OutputState } from './native-protocol'
 import type { PlayerEnvironment } from './player'
 import type { AudioSession, SessionEvents, SessionOptions } from './session'
 import type { Spectrum } from './spectrum'
 import type { Tone } from './tone'
 
 type Answered = Extract<EngineCommand, { call: number }>
+/** What the audio process has to know as long as it runs, whatever plays. */
+type Lasting = Extract<EngineCommand, { type: 'visible' | 'settings' }>
 /** `Omit` for each member of a union. */
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
@@ -19,12 +21,13 @@ const STABLE_MS = 5000
 /** The line to the audio process. If that process ends, the next command starts a new one. */
 export class EngineLink {
   onDevicesChanged = () => {}
+  onOutputState: (state: OutputState) => void = () => {}
   private readonly connect: () => Promise<MessagePort>
   private port: Promise<MessagePort> | null = null
   private calls = 0
   private readonly waiting = new Map<number, { resolve: (devices: DeviceInfo[]) => void; reject: (error: AudioFailure) => void }>()
   private readonly sessions = new Map<number, NativeSession>()
-  private visible = true
+  private readonly lasting = new Map<Lasting['type'], Lasting>()
 
   constructor(connect: () => Promise<MessagePort>) {
     this.connect = connect
@@ -38,9 +41,10 @@ export class EngineLink {
     this.sessions.delete(id)
   }
 
-  setVisible(visible: boolean): void {
-    this.visible = visible
-    if (this.port) this.send({ type: 'visible', visible })
+  /** Also told to every new process, before anything else. */
+  tell(command: Lasting): void {
+    this.lasting.set(command.type, command)
+    if (this.port) this.send(command)
   }
 
   send(command: EngineCommand): void {
@@ -66,7 +70,7 @@ export class EngineLink {
         const since = performance.now()
         port.onmessage = ({ data }: MessageEvent<EngineMessage>) => this.receive(data)
         port.addEventListener('close', () => this.lose(performance.now() - since))
-        port.postMessage({ type: 'visible', visible: this.visible } satisfies EngineCommand)
+        for (const command of this.lasting.values()) port.postMessage(command)
         return port
       },
       (error: unknown) => {
@@ -93,6 +97,8 @@ export class EngineLink {
   private receive(message: EngineMessage): void {
     if (message.type === 'devices-changed') {
       this.onDevicesChanged()
+    } else if (message.type === 'output-state') {
+      this.onOutputState(message.state)
     } else if (message.type === 'result' || message.type === 'error') {
       const waiting = this.waiting.get(message.call)
       this.waiting.delete(message.call)
@@ -165,7 +171,7 @@ export class NativeSession implements AudioSession {
     await this.link.ask({ type: 'close', session: this.id }).catch(() => {})
   }
 
-  receive(message: Exclude<EngineMessage, { call: number } | { type: 'devices-changed' }>): void {
+  receive(message: Exclude<EngineMessage, { call: number } | { type: 'devices-changed' | 'output-state' }>): void {
     if (this.closed) return
     switch (message.type) {
       case 'info':
@@ -200,10 +206,14 @@ function receivePort(bridge: DesktopBridge): Promise<MessagePort> {
   })
 }
 
-/** The Mac app with its own audio engine. */
-export function nativeEnvironment(bridge: DesktopBridge): PlayerEnvironment {
+export function linkEngine(bridge: DesktopBridge): EngineLink {
   const link = new EngineLink(() => receivePort(bridge))
-  document.addEventListener('visibilitychange', () => link.setVisible(!document.hidden))
+  document.addEventListener('visibilitychange', () => link.tell({ type: 'visible', visible: !document.hidden }))
+  return link
+}
+
+/** The Mac app with its own audio engine. */
+export function nativeEnvironment(bridge: DesktopBridge, link: EngineLink): PlayerEnvironment {
   return {
     ...macAccess(bridge),
     engine: 'native',

@@ -1,6 +1,7 @@
 import type { DesktopBridge } from '../lib/desktop-bridge'
 import { canStop } from '../lib/audio/status'
-import { player } from './store'
+import { connectOutput } from './output-settings'
+import { engineLink, player } from './store'
 import { useView } from './view'
 
 /** Tells the Mac app what it needs to know about the page. */
@@ -9,6 +10,8 @@ export function connectDesktop(bridge: DesktopBridge): void {
   useView.subscribe(({ theme }, previous) => {
     if (theme !== previous.theme) bridge.setTheme(theme)
   })
+
+  if (engineLink) connectOutput(engineLink)
 
   bridge.onMediaKey((key) => {
     const stop = key === 'stop' || (key === 'toggle' && canStop(player.state.status))

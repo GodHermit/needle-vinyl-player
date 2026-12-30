@@ -1,11 +1,13 @@
 import { GAIN_RAMP_SECONDS, REPORTS_PER_SECOND } from '../../src/lib/audio/constants'
-import type { EngineMessage } from '../../src/lib/audio/native-protocol'
+import type { EngineMessage, OutputSettings, OutputState, Way } from '../../src/lib/audio/native-protocol'
 import { AudioFailure } from '../../src/lib/audio/failure'
 import type { SessionOptions } from '../../src/lib/audio/session'
 import { highestBoost, isFlat } from '../../src/lib/audio/tone'
 import type { Tone } from '../../src/lib/audio/tone'
 import type { SessionInfo } from '../../src/lib/audio/types'
 import type { Hardware, ToneSettings } from './addon'
+import type { OutputDevice } from './output-device'
+import type { OwnVolume } from './own-volume'
 
 /** How long to wait for the first audio. */
 const START_TIMEOUT_MS = 8000
@@ -21,12 +23,30 @@ export const toneSettings = (tone: Tone, sampleRate: number): ToneSettings =>
     ? { bands: tone, untouched: 1, filtered: 0 }
     : { bands: tone, untouched: 0, filtered: 10 ** (-highestBoost(tone, sampleRate) / 20) }
 
+export interface SessionTools {
+  hardware: Hardware
+  device: OutputDevice
+  ownVolume: Pick<OwnVolume, 'gain' | 'takeOver'>
+  settings: OutputSettings
+  visible: boolean
+  send: (message: EngineMessage) => void
+}
+
 /** Like `Session` in the browser: one press of Play, from the turntable to the output, until `close`. */
 export class EngineSession {
   private readonly hardware: Hardware
   private readonly id: number
   private readonly options: SessionOptions
   private readonly send: (message: EngineMessage) => void
+  private readonly device: OutputDevice
+  private settings: OutputSettings
+  /** How it plays right now; null while it does not, or is about to change. */
+  private way: Way | null = null
+  private mono = false
+  /** The output it plays on, and whether that has a volume of its own. */
+  private uid = ''
+  private hasVolume = false
+  private readonly ownVolume: Pick<OwnVolume, 'gain' | 'takeOver'>
   /** What the hardware runs at; 0 until it is open. */
   private rate = 0
   private channels = 0
@@ -43,8 +63,15 @@ export class EngineSession {
   private checkAgain = false
   visible: boolean
 
-  constructor(hardware: Hardware, id: number, options: SessionOptions, visible: boolean, send: (message: EngineMessage) => void) {
+  constructor(
+    { hardware, device, ownVolume, settings, visible, send }: SessionTools,
+    id: number,
+    options: SessionOptions,
+  ) {
     this.hardware = hardware
+    this.device = device
+    this.ownVolume = ownVolume
+    this.settings = settings
     this.id = id
     this.options = { ...options }
     this.visible = visible
@@ -56,6 +83,7 @@ export class EngineSession {
       await this.enqueue(() => this.start())
     } catch (error) {
       this.release()
+      await this.device.release()
       throw error
     }
     this.assertOpen()
@@ -69,7 +97,28 @@ export class EngineSession {
 
   setGain(gain: number): void {
     this.options.gain = gain
-    if (this.rate > 0 && !this.switching) this.hardware.setVolume(gain)
+    this.applyVolume()
+  }
+
+  /** What the page shows about the output `sinkId`; nothing if this session is not on it yet. */
+  outputState(sinkId: string): Pick<OutputState, 'way' | 'gain' | 'mono'> {
+    if (this.way === null || sinkId !== this.options.sinkId) return { way: null, gain: null, mono: false }
+    return { way: this.way, gain: this.gain(), mono: this.mono }
+  }
+
+  /** Changes what can be changed while it plays, with a short silence if needed. */
+  setSettings(settings: OutputSettings): void {
+    const { way, matchRate } = this.settings
+    this.settings = settings
+    this.applyVolume()
+    if (settings.way === way && settings.matchRate === matchRate) return
+    this.way = null
+    this.change(() => this.switchOutput())
+  }
+
+  /** Until everything that is on its way has been heard. */
+  heard(): Promise<void> {
+    return wait(GAIN_RAMP_SECONDS + Math.min(0.5, this.hardware.health()?.outputLatencySeconds ?? 0))
   }
 
   setTone(tone: Tone): void {
@@ -85,6 +134,7 @@ export class EngineSession {
   /** Fades out, switches, then fades back in once the buffer is full again. */
   setOutput(sinkId: string): Promise<void> {
     this.options.sinkId = sinkId
+    this.way = null
     return this.enqueue(() => this.switchOutput())
   }
 
@@ -96,6 +146,7 @@ export class EngineSession {
       this.checkAgain = true
       return
     }
+    this.applyVolume()
     if (!health.inputAlive) {
       this.send({ type: 'input-lost', session: this.id })
     } else if (health.inputRate !== this.rate) {
@@ -115,6 +166,7 @@ export class EngineSession {
     if (this.rate > 0) await this.fadeOut()
     await this.queue
     this.release()
+    await this.device.release()
   }
 
   private async start(): Promise<void> {
@@ -123,13 +175,13 @@ export class EngineSession {
     // It opens at volume 0, so the tone may be made for another rate until the real one is known.
     const { rate, channels } = this.hardware.open({
       input: inputId,
-      output: this.wantedOutput(),
       bufferSeconds,
       tone: toneSettings(tone, 48_000),
     })
     this.rate = rate
     this.channels = channels
     this.hardware.setTone(toneSettings(tone, rate))
+    await this.openOutput()
     const end = Date.now() + START_TIMEOUT_MS
     while ((this.hardware.stats()?.inputs ?? 0) === 0) {
       if (Date.now() > end) throw new AudioFailure('input-silent', 'timed out')
@@ -137,7 +189,7 @@ export class EngineSession {
       this.assertOpen()
     }
     // Only now: it may have been changed while waiting.
-    this.hardware.setVolume(this.options.gain)
+    this.hardware.setVolume(this.gain())
     this.publish()
   }
 
@@ -151,14 +203,51 @@ export class EngineSession {
   }
 
   private switchOutput(): Promise<void> {
-    return this.whileSilent(() => {
-      this.hardware.setOutput(this.wantedOutput())
-      this.hardware.setVolume(this.options.gain)
+    return this.whileSilent(async () => {
+      this.hardware.closeOutput()
+      await this.openOutput()
+      this.assertOpen()
+      this.hardware.setVolume(this.gain())
       this.publish()
     })
   }
 
-  private async whileSilent(change: () => void | Promise<void>): Promise<void> {
+  /** Prepares the output itself, then plays on it. */
+  private async openOutput(): Promise<void> {
+    this.way = null
+    const { way, matchRate } = this.settings
+    // Claimed, the default output would no longer be the default, and Needle would follow it away.
+    const exclusive = way === 'exclusive' && this.options.sinkId !== ''
+    // First, because it may bring another default output back, which is then the one to play on.
+    if (!exclusive) await this.device.share()
+    this.assertOpen()
+    const uid = this.wantedOutput()
+    const alone = await this.device.prepare(uid, matchRate ? this.rate : null, exclusive)
+    this.assertOpen()
+    this.hardware.setOutput(uid, way === 'spatial')
+    this.uid = uid
+    this.hasVolume = this.hardware.deviceVolume(uid) !== null
+    this.mono = this.hardware.health()?.outputMono ?? false
+    this.way = way === 'spatial' ? 'spatial' : alone ? 'exclusive' : 'direct'
+  }
+
+  private gain(): number {
+    const { gain } = this.options
+    // An output without a volume of its own leaves it to Needle.
+    return this.settings.ownVolume && this.hasVolume ? this.ownVolume.gain(this.uid, gain) : gain
+  }
+
+  /** Call also when the volume of the output has changed: it may have got or lost one. */
+  applyVolume(): void {
+    if (this.rate === 0 || this.switching) return
+    const had = this.hasVolume
+    this.hasVolume = this.hardware.deviceVolume(this.uid) !== null
+    // It may be much louder than Needle was, so it has to go down first.
+    if (this.settings.ownVolume && this.hasVolume && !had) void this.ownVolume.takeOver(this.uid, this.options.gain)
+    this.hardware.setVolume(this.gain())
+  }
+
+  private async whileSilent(change: () => Promise<void>): Promise<void> {
     if (this.closed || this.rate === 0) return
     this.switching = true
     try {
@@ -224,7 +313,7 @@ export class EngineSession {
   /** Waits for the ramp, plus the time already-mixed audio needs to be heard. */
   private async fadeOut(): Promise<void> {
     this.hardware.setVolume(0)
-    await wait(GAIN_RAMP_SECONDS + Math.min(0.5, this.hardware.health()?.outputLatencySeconds ?? 0))
+    await this.heard()
   }
 
   private enqueue(task: () => Promise<void>): Promise<void> {
@@ -243,6 +332,7 @@ export class EngineSession {
     this.timers = []
     if (this.rate > 0) this.hardware.close()
     this.rate = 0
+    this.way = null
   }
 }
 

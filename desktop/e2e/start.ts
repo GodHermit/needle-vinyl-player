@@ -13,7 +13,7 @@ interface App {
   app: ElectronApplication
   page: Page
   /** Pulls out cables; only with the simulated engine. */
-  simulate: (world: { missing?: string[]; defaultOutput?: string }) => void
+  simulate: (world: { missing?: string[]; defaultOutput?: string; shared?: string[]; fixed?: string[] }) => void
 }
 
 /**

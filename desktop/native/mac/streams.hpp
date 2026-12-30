@@ -55,15 +55,42 @@ class InputStream : public Stream {
   std::unique_ptr<AudioBufferList, void (*)(void*)> buffers_{nullptr, free};
 };
 
-/** Plays `pipeline` on a device. Core Audio converts the sample rate only if the device has another one. */
-class OutputStream : public Stream {
+/** Plays a pipeline on a device, from the moment it is made until it is destroyed. */
+class Output {
  public:
-  OutputStream(AudioDeviceID device, Pipeline& pipeline);
-  ~OutputStream() override;
+  explicit Output(AudioDeviceID device) : device(device) {}
+  virtual ~Output() = default;
+  /** What is on its way before the device gets it. */
+  virtual double waitingSeconds() const { return 0; }
+  /** The device has one speaker, which gets both sides. */
+  virtual bool mono() const { return false; }
+
+  const AudioDeviceID device;
+};
+
+/** The shortest way. Core Audio converts the sample rate only if the device has another one. */
+class DirectOutput : public Output, private Stream {
+ public:
+  DirectOutput(AudioDeviceID device, Pipeline& pipeline);
+  ~DirectOutput() override;
+  bool mono() const override { return mono_; }
 
  private:
   static OSStatus callback(void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
   Pipeline& pipeline_;
-  /** The device has one speaker, which gets both sides. */
   bool mono_ = false;
+};
+
+/** Through the part of macOS that can place the music around the listener. What it does is chosen in the sound menu. */
+class SpatialOutput : public Output {
+ public:
+  SpatialOutput(AudioDeviceID device, Pipeline& pipeline);
+  ~SpatialOutput() override;
+  double waitingSeconds() const override;
+
+ private:
+  void start();
+  void stop();
+  struct Player;
+  std::unique_ptr<Player> player_;
 };

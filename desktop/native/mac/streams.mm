@@ -85,7 +85,8 @@ OSStatus InputStream::callback(void* self, AudioUnitRenderActionFlags* flags, co
   return noErr;
 }
 
-OutputStream::OutputStream(AudioDeviceID device, Pipeline& pipeline) : Stream("output", device), pipeline_(pipeline) {
+DirectOutput::DirectOutput(AudioDeviceID device, Pipeline& pipeline)
+    : Output(device), Stream("output", device), pipeline_(pipeline) {
   if (hardware::taken(device)) throw Failure("output", "another app has the output for itself");
   set(kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, device, "choose output");
   AudioStreamBasicDescription hardware = {};
@@ -100,11 +101,11 @@ OutputStream::OutputStream(AudioDeviceID device, Pipeline& pipeline) : Stream("o
   start();
 }
 
-OutputStream::~OutputStream() { stop(); }
+DirectOutput::~DirectOutput() { stop(); }
 
-OSStatus OutputStream::callback(void* self, AudioUnitRenderActionFlags*, const AudioTimeStamp* time, UInt32, UInt32 frames,
+OSStatus DirectOutput::callback(void* self, AudioUnitRenderActionFlags*, const AudioTimeStamp* time, UInt32, UInt32 frames,
                                 AudioBufferList* list) {
-  auto& stream = *static_cast<OutputStream*>(self);
+  auto& stream = *static_cast<DirectOutput*>(self);
   auto* left = static_cast<float*>(list->mBuffers[0].mData);
   auto* right = static_cast<float*>(list->mBuffers[1].mData);
   stream.pipeline_.output(left, right, frames, time->mSampleTime);

@@ -45,12 +45,37 @@ afterEach(() => void vi.useRealTimers())
 describe('EngineLink', () => {
   it('uses one line for everything, and keeps the order', async () => {
     const { ports, connect, link } = setup()
-    link.setVisible(false)
+    link.tell({ type: 'visible', visible: false })
     link.send({ type: 'gain', session: 1, gain: 0.5 })
     expect(await link.ask({ type: 'devices' })).toEqual(DEVICES)
     expect(connect).toHaveBeenCalledTimes(1)
     expect(ports[0].received.map((c) => c.type)).toEqual(['visible', 'gain', 'devices'])
     expect(ports[0].received[0]).toMatchObject({ visible: false })
+  })
+
+  it('tells every new process what it has to know', async () => {
+    const { ports, link } = setup()
+    const settings = { way: 'spatial', matchRate: true, ownVolume: false } as const
+    link.tell({ type: 'visible', visible: true })
+    link.tell({ type: 'settings', settings, sinkId: '', gain: 1 })
+    await link.ask({ type: 'devices' })
+    link.tell({ type: 'settings', settings, sinkId: 'pods', gain: 0.5 })
+    ports[0].end()
+    await link.ask({ type: 'devices' })
+    expect(ports[1].received).toEqual([
+      { type: 'visible', visible: true },
+      { type: 'settings', settings, sinkId: 'pods', gain: 0.5 },
+      expect.objectContaining({ type: 'devices' }),
+    ])
+  })
+
+  it('passes on how the output is', async () => {
+    const { ports, link } = setup()
+    link.onOutputState = vi.fn()
+    await link.ask({ type: 'devices' })
+    const state = { sinkId: '', rate: 48_000, volume: null, way: null, gain: null, mono: false }
+    ports[0].say({ type: 'output-state', state })
+    expect(link.onOutputState).toHaveBeenCalledWith(state)
   })
 
   it('passes on what went wrong', async () => {

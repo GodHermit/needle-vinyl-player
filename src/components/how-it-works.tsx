@@ -247,8 +247,11 @@ const TOPICS: Topic[] = [
             <strong>Any sound except Flat</strong> changes the music on purpose, its phase included.
           </li>
           <li>
-            <strong>Volume below 100%</strong> makes the samples smaller, so the output uses less of its range. Turn down
-            the headphones or speakers instead.
+            <strong>Volume below 100%</strong> {`makes the samples smaller, so the output uses less of its range. ${
+              DESKTOP
+                ? 'Switch on “Use the volume of the output” under “Show details” to avoid that.'
+                : 'Turn down the headphones or speakers instead.'
+            }`}
           </li>
           <li>
             <strong>Fades and jumps</strong> touch a few samples: {ms(EDGE_FADE_SECONDS)} when the music starts or the
@@ -265,13 +268,21 @@ const TOPICS: Topic[] = [
             <strong>Bluetooth</strong> is usually the biggest loss, because it compresses the music. A cable avoids that.
           </li>
           <li>
-            <strong>Different sample rates</strong> mean that every sample is calculated anew. The loss is small. To avoid
-            it, make “App rate” and “Output rate” under “Show details” the same; on a Mac you set the rates in Audio MIDI
-            Setup.
+            <strong>Different sample rates</strong> {`mean that every sample is calculated anew. The loss is small. ${
+              DESKTOP
+                ? 'With “Match the sample rate” under “Show details”, Needle avoids it wherever the output allows that.'
+                : 'To avoid it, make “App rate” and “Output rate” under “Show details” the same; on a Mac you set the rates in Audio MIDI Setup.'
+            }`}
           </li>
           <li>
             <strong>System effects</strong>, such as an equalizer or spatial audio, change the music after Needle.
           </li>
+          {DESKTOP && (
+            <li>
+              <strong>Other apps</strong> mix their sounds into the music. Choose “Exclusive” to keep the output for
+              Needle alone.
+            </li>
+          )}
         </ul>
       </>
     ),

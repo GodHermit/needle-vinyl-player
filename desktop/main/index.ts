@@ -1,7 +1,7 @@
 import { BrowserWindow, app, ipcMain, nativeTheme, powerSaveBlocker, protocol, session, shell } from 'electron'
 import { join } from 'node:path'
 import type { MediaKeys } from '../engine/addon'
-import { connectEngine, startEngine } from './engine-host'
+import { connectEngine, startEngine, stopEngine } from './engine-host'
 import { mediaKeys } from './media-keys'
 import { setMenu } from './menu'
 import { askForMicrophone, microphone } from './microphone'
@@ -118,6 +118,14 @@ if (app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow)
   app.on('activate', showWindow)
   app.on('before-quit', () => (quitting = true))
+  let stopped = false
+  app.on('will-quit', (event) => {
+    if (stopped) return
+    event.preventDefault()
+    stopped = true
+    // Later, because Electron ignores it while this event is still being cancelled.
+    void stopEngine().finally(() => setImmediate(() => app.quit()))
+  })
   void app.whenReady().then(async () => {
     setMenu()
     servePage()

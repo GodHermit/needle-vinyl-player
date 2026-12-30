@@ -10,7 +10,7 @@ test('the web version has no code of the Mac app', () => {
   const code = scripts.map((name) => readFileSync(new URL(name, assets), 'utf8')).join()
   // Something that must be there, or the search below would prove nothing.
   expect(code).toContain('Basic mode')
-  for (const text of ['needle-engine', 'connectEngine', 'askForMicrophone', 'Backup engine', 'Core Audio']) {
-    expect(code).not.toContain(text)
+  for (const text of ['needle-engine', 'connectEngine', 'askForMicrophone', 'Backup engine', 'Core Audio', 'needle-output', 'Exclusive']) {
+    expect(code.includes(text), text).toBe(false)
   }
 })

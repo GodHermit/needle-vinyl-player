@@ -8,8 +8,9 @@ import { FIGURES } from '../lib/audio/session-log'
 import type { Figure } from '../lib/audio/session-log'
 import { cn } from '../lib/cn'
 import { DESKTOP } from '../platform'
-import { player, usePlayer } from '../state'
+import { engineLink, player, usePlayer } from '../state'
 import { loadDetails, saveDetails } from '../state/persistence'
+import { OutputSwitches, SoundPath } from './native-output'
 import { SectionLabel } from './section-label'
 import { Button, Field, SimpleSelect } from './ui'
 
@@ -83,9 +84,14 @@ function Facts() {
       <Row label="Status">{failure ? `${status} (${failure})` : status}</Row>
       <Row label="System default is">{systemOutput ?? '–'}</Row>
       <Row label="Mode">{info?.mode ?? '–'}</Row>
-      <Row label="Turntable rate">{hertz(info?.inputRate)}</Row>
-      <Row label="App rate">{hertz(info?.contextRate)}</Row>
-      <Row label="Output rate">{hertz(info?.outputRate)}</Row>
+      {/* The way of the sound shows them already. */}
+      {!(DESKTOP && engineLink) && (
+        <>
+          <Row label="Turntable rate">{hertz(info?.inputRate)}</Row>
+          <Row label="App rate">{hertz(info?.contextRate)}</Row>
+          <Row label="Output rate">{hertz(info?.outputRate)}</Row>
+        </>
+      )}
       <Row label="Channels">{info?.channels ?? '–'}</Row>
       <Row label="Warnings">{info ? info.warnings.join(', ') || 'none' : '–'}</Row>
     </dl>
@@ -199,6 +205,12 @@ export function Details({ className }: { className?: string }) {
           <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-6">
               <Buffer />
+              {DESKTOP && engineLink && (
+                <>
+                  <OutputSwitches />
+                  <SoundPath />
+                </>
+              )}
               <Facts />
             </div>
             <div className="flex min-w-0 flex-col gap-6">

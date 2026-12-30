@@ -4,10 +4,12 @@ import { useShallow } from 'zustand/react/shallow'
 import { displayName } from '../lib/audio/devices'
 import { canStop, isPlaying } from '../lib/audio/status'
 import { cn } from '../lib/cn'
-import { player, usePlayer } from '../state'
+import { DESKTOP } from '../platform'
+import { engineLink, player, usePlayer } from '../state'
 import { useLooks, withNames } from '../state/looks'
 import { Equalizer } from './equalizer'
 import { inputNotices, statusMessage } from './messages'
+import { OwnVolume } from './native-output'
 import { Notices } from './notices'
 import { Sound, SoundCurve } from './sound'
 import { Button, Field, InfoTip, SimpleSelect, Slider } from './ui'
@@ -133,7 +135,13 @@ export function PlayerPanel({ className }: { className?: string }) {
       <StatusMessage small={playing || adjusting} />
       <div className="row-start-5 flex flex-col gap-5 sm:col-span-2 sm:row-start-4 sm:flex-row sm:items-center sm:gap-8">
         <PlayButton />
-        <Volume />
+        {DESKTOP && engineLink ? (
+          <OwnVolume>
+            <Volume />
+          </OwnVolume>
+        ) : (
+          <Volume />
+        )}
       </div>
     </section>
   )

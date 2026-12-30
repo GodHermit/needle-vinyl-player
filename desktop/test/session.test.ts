@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EngineMessage } from '../../src/lib/audio/native-protocol'
+import type { EngineMessage, OutputSettings } from '../../src/lib/audio/native-protocol'
 import { FLAT, TONE_PRESETS } from '../../src/lib/audio/tone'
 import type { Hardware, HardwareDevice, Health, Stats } from '../engine/addon'
 import { listDevices } from '../engine/devices'
+import { OutputDevice } from '../engine/output-device'
+import type { Notes } from '../engine/output-device'
 import { EngineSession, toneSettings } from '../engine/session'
 
 const SPEAKERS: HardwareDevice = { uid: 'speakers', name: 'MacBook Pro Speakers', transport: 'bltn', input: false, output: true }
@@ -14,7 +16,15 @@ function fakeHardware() {
     devices: [TURNTABLE, SPEAKERS, PODS],
     defaultOutput: 'speakers',
     inputRate: 44_100,
-    outputRate: 48_000,
+    rates: { speakers: 48_000, pods: 48_000 } as Record<string, number>,
+    volumes: {} as Record<string, number>,
+    claimed: '',
+    mayClaim: true,
+    /** What was written down about the rates. */
+    notes: { rates: {}, defaultOutput: null } as Notes,
+    /** What the output could not do about the volume. */
+    rest: 1,
+    mono: false,
     inputAlive: true,
     /** Each device calls as long as it works. */
     inputRuns: true,
@@ -29,20 +39,22 @@ function fakeHardware() {
     devices: () => world.devices,
     defaultOutput: () => world.defaultOutput,
     onChange: () => {},
-    open: ({ input, output }) => {
+    open: ({ input }) => {
       if (world.open) throw new Error('opened twice')
-      world.open = { input, output }
+      world.open = { input, output: '' }
       world.volume = 0
-      world.done.push(`open ${input} > ${output}`)
+      world.done.push(`open ${input}`)
       return { rate: world.inputRate, channels: 2 }
     },
     close: () => {
       world.open = null
       world.done.push('close')
     },
-    setOutput: (uid) => {
+    closeOutput: () => void (world.open!.output = ''),
+    setOutput: (uid, spatial) => {
+      if (world.open!.output) throw new Error('two outputs')
       if (!world.devices.some((d) => d.uid === uid)) throw Object.assign(new Error('gone'), { kind: 'output' })
-      world.done.push(`output ${uid} at volume ${world.volume}`)
+      world.done.push(`${spatial ? 'spatial' : 'output'} ${uid} at volume ${world.volume}`)
       world.open!.output = uid
     },
     setVolume: (gain) => (world.volume = gain),
@@ -62,20 +74,56 @@ function fakeHardware() {
       world.open &&
       ({
         inputAlive: world.inputAlive, inputRate: world.inputRate,
-        output: world.open.output, outputRate: world.outputRate, outputLatencySeconds: 0.1,
+        output: world.open.output, outputRate: world.rates[world.open.output] ?? 0, outputLatencySeconds: 0.1, outputMono: world.mono,
       } satisfies Health),
+    claim: (uid, exclusive) => {
+      if (exclusive && !world.mayClaim) return false
+      if (world.open?.output) throw new Error('claimed while it plays')
+      world.claimed = exclusive ? uid : ''
+      // As macOS does.
+      if (exclusive && world.defaultOutput === uid) world.defaultOutput = 'speakers'
+      world.done.push(`${exclusive ? 'claim' : 'give back'} ${uid}`)
+      return exclusive
+    },
+    sampleRate: (uid) => world.rates[uid] ?? 0,
+    canRunAt: (_uid, rate) => rate <= 48_000,
+    setSampleRate: (uid, rate) => {
+      world.rates[uid] = rate
+      world.done.push(`${uid} at ${rate} Hz`)
+    },
+    setDefaultOutput: (uid) => {
+      // Not at once.
+      setTimeout(() => (world.defaultOutput = uid), 100)
+    },
+    deviceVolume: (uid) => world.volumes[uid] ?? null,
+    setDeviceVolume: (uid, volume) => (world.volumes[uid] = volume),
+    volumeChangedBy: (uid) => world.volumes[uid],
+    decibelsBetween: () => 0,
   }
   return { world, hardware }
 }
 
-function setup({ sinkId = '', visible = true } = {}) {
+const PLAIN: OutputSettings = { way: 'direct', matchRate: false, ownVolume: false }
+
+function setup({ sinkId = '', visible = true, settings = PLAIN } = {}) {
   const { world, hardware } = fakeHardware()
+  const device = new OutputDevice(hardware, { read: () => world.notes, write: (notes) => (world.notes = notes) })
   const sent: EngineMessage[] = []
   const options = { inputId: 'usb', sinkId, gain: 0.8, tone: FLAT, bufferSeconds: 0.3 }
-  const session = new EngineSession(hardware, 7, options, visible, (message) => sent.push(message))
+  const ownVolume = { gain: () => world.rest, takeOver: vi.fn(async () => {}) }
+  const session = new EngineSession(
+    { hardware, device, ownVolume, settings, visible, send: (message) => sent.push(message) },
+    7,
+    options,
+  )
   const of = <T extends EngineMessage['type']>(type: T) => sent.filter((m): m is Extract<EngineMessage, { type: T }> => m.type === type)
-  return { world, hardware, session, sent, of }
+  return { world, hardware, session, ownVolume, sent, of }
 }
+
+/** What a start on the speakers does. */
+const STARTED = ['open usb', 'output speakers at volume 0']
+
+const way = (session: EngineSession, sinkId = 'pods') => session.outputState(sinkId).way
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
@@ -91,7 +139,7 @@ afterEach(() => void vi.useRealTimers())
 describe('EngineSession', () => {
   it('plays from the turntable to the default output and reports', async () => {
     const { world, of } = await playing()
-    expect(world.done).toEqual(['open usb > speakers'])
+    expect(world.done).toEqual(STARTED)
     expect(world.volume).toBe(0.8)
     expect(of('info')).toEqual([
       { type: 'info', session: 7, info: { mode: 'native', inputRate: 44_100, contextRate: 44_100, outputRate: 48_000, channels: 2, warnings: [] } },
@@ -119,7 +167,7 @@ describe('EngineSession', () => {
     expect(world.volume).toBe(0)
     await pass(200)
     await changed
-    expect(world.done).toEqual(['open usb > speakers', 'output pods at volume 0'])
+    expect(world.done).toEqual([...STARTED, 'output pods at volume 0'])
     expect(world.volume).toBe(0.4)
     expect(of('info')).toHaveLength(2)
   })
@@ -133,7 +181,7 @@ describe('EngineSession', () => {
     }
     await pass(500)
     expect(following.world.open?.output).toBe('pods')
-    expect(fixed.world.done).toEqual(['open usb > speakers'])
+    expect(fixed.world.done).toEqual(STARTED)
   })
 
   it('never goes to another output when the chosen one is gone', async () => {
@@ -141,7 +189,7 @@ describe('EngineSession', () => {
     world.devices = [TURNTABLE, SPEAKERS]
     session.check()
     await pass(500)
-    expect(world.done).toEqual(['open usb > pods'])
+    expect(world.done).toEqual(['open usb', 'output pods at volume 0'])
     await expect(Promise.all([session.setOutput('nothing'), pass(500)])).rejects.toMatchObject({ kind: 'output' })
     expect(of('failure')).toEqual([])
   })
@@ -152,7 +200,7 @@ describe('EngineSession', () => {
     world.inputRuns = false
     session.check()
     await pass(500)
-    expect(world.done).toEqual(['open usb > speakers', 'close', 'open usb > speakers'])
+    expect(world.done).toEqual([...STARTED, 'close', ...STARTED])
     world.defaultOutput = 'pods'
     session.check()
     world.inputRuns = true
@@ -168,7 +216,7 @@ describe('EngineSession', () => {
     await pass(50)
     session.setGain(0.4)
     await pass(1000)
-    expect(world.done).toEqual(['open usb > speakers', 'close', 'open usb > speakers'])
+    expect(world.done).toEqual([...STARTED, 'close', ...STARTED])
     expect(world.volume).toBe(0.4)
     expect(hardware.setTone).toHaveBeenLastCalledWith(toneSettings(TONE_PRESETS.bass, 48_000))
     expect(of('info').at(-1)?.info).toMatchObject({ inputRate: 48_000, contextRate: 48_000 })
@@ -241,10 +289,150 @@ describe('EngineSession', () => {
     await pass(50)
     await Promise.all([switching.session.close(), pass(500)])
     await changed
-    expect(switching.world.done).toEqual(['open usb > speakers', 'close'])
+    expect(switching.world.done).toEqual([...STARTED, 'close'])
     const { length } = switching.sent
     await pass(1000)
     expect(switching.sent).toHaveLength(length)
+  })
+})
+
+describe('EngineSession on an output of its own', () => {
+  const change = async ({ session }: ReturnType<typeof setup>, settings: Partial<OutputSettings>) => {
+    session.setSettings({ ...PLAIN, ...settings })
+    expect(way(session)).toBeNull()
+    await pass(1500)
+  }
+
+  it('changes the way while it plays, in silence', async () => {
+    const all = await playing({ sinkId: 'pods' })
+    const { world, session } = all
+    expect(way(session)).toBe('direct')
+    await change(all, { way: 'spatial' })
+    expect(way(session)).toBe('spatial')
+    await change(all, { way: 'exclusive' })
+    expect(way(session)).toBe('exclusive')
+    expect(world.claimed).toBe('pods')
+    expect(world.volume).toBe(0.8)
+    await change(all, { way: 'direct' })
+    expect(way(session)).toBe('direct')
+    expect(world.done).toEqual([
+      'open usb',
+      'output pods at volume 0',
+      'spatial pods at volume 0',
+      'claim pods',
+      'output pods at volume 0',
+      'give back pods',
+      'output pods at volume 0',
+    ])
+  })
+
+  it('never takes the default output of the system for itself', async () => {
+    const { world, session } = await playing({ settings: { ...PLAIN, way: 'exclusive' } })
+    expect(way(session, '')).toBe('direct')
+    expect(world.done).toEqual(STARTED)
+  })
+
+  it('plays directly when the output cannot be taken', async () => {
+    const all = setup({ sinkId: 'pods', settings: { ...PLAIN, way: 'exclusive' } })
+    all.world.mayClaim = false
+    await all.session.open()
+    expect(way(all.session)).toBe('direct')
+    expect(all.world.open?.output).toBe('pods')
+  })
+
+  it('goes straight back to the default output it had moved away', async () => {
+    const { world, session } = setup({ sinkId: 'pods', settings: { ...PLAIN, way: 'exclusive' } })
+    world.defaultOutput = 'pods'
+    await session.open()
+    expect(world.defaultOutput).toBe('speakers')
+    await Promise.all([session.setOutput(''), pass(1500)])
+    // Never through the speakers, not even for a moment.
+    expect(world.done).toEqual(['open usb', 'claim pods', 'output pods at volume 0', 'give back pods', 'output pods at volume 0'])
+    expect(world.defaultOutput).toBe('pods')
+  })
+
+  it('tells about an output only once it plays there', async () => {
+    const { session, world } = await playing({ sinkId: 'pods' })
+    expect(session.outputState('pods')).toEqual({ way: 'direct', gain: 0.8, mono: false })
+    expect(session.outputState('speakers')).toEqual({ way: null, gain: null, mono: false })
+    world.mono = true
+    const changed = session.setOutput('speakers')
+    expect(way(session, 'speakers')).toBeNull()
+    await Promise.all([changed, pass(1500)])
+    expect(session.outputState('speakers')).toEqual({ way: 'direct', gain: 0.8, mono: true })
+  })
+
+  it('goes by the volume of the output it plays on, not of the next one', async () => {
+    const { world, session } = await playing({ settings: { ...PLAIN, ownVolume: true } })
+    world.volumes = { pods: 0.5 }
+    world.defaultOutput = 'pods'
+    // Before `check` has noticed.
+    session.setGain(0.1)
+    expect(world.volume).toBe(0.1)
+  })
+
+  it('gives an output back when another one is chosen, and at the end', async () => {
+    const { world, session } = await playing({ sinkId: 'pods', settings: { ...PLAIN, way: 'exclusive' } })
+    await Promise.all([session.setOutput('speakers'), pass(1500)])
+    expect(world.claimed).toBe('speakers')
+    await Promise.all([session.close(), pass(1500)])
+    expect(world.claimed).toBe('')
+    expect(way(session, 'speakers')).toBeNull()
+  })
+
+  it('runs the output at the rate of the turntable, and puts it back', async () => {
+    const all = await playing({ settings: { ...PLAIN, matchRate: true } })
+    const { world, session, of } = all
+    expect(world.rates.speakers).toBe(44_100)
+    expect(of('info').at(-1)?.info).toMatchObject({ inputRate: 44_100, outputRate: 44_100 })
+    await change(all, { matchRate: false })
+    expect(world.rates.speakers).toBe(48_000)
+    expect(of('info').at(-1)?.info.outputRate).toBe(48_000)
+    await change(all, { matchRate: true })
+    await Promise.all([session.close(), pass(1500)])
+    expect(world.rates.speakers).toBe(48_000)
+    expect(world.notes.rates).toEqual({})
+  })
+
+  it('does not fight with somebody else about the rate', async () => {
+    const { world, session, of } = await playing({ settings: { ...PLAIN, matchRate: true } })
+    world.rates.speakers = 96_000
+    session.check()
+    await pass(1500)
+    expect(world.rates.speakers).toBe(96_000)
+    expect(of('info').at(-1)?.info.outputRate).toBe(96_000)
+    await Promise.all([session.close(), pass(1500)])
+    expect(world.rates.speakers).toBe(96_000)
+  })
+
+  it('puts the rate back when the start fails', async () => {
+    const { world, session } = setup({ settings: { ...PLAIN, matchRate: true } })
+    world.inputRuns = false
+    await expect(Promise.all([session.open(), pass(9000)])).rejects.toMatchObject({ kind: 'input-silent' })
+    expect(world.rates.speakers).toBe(48_000)
+  })
+
+  it('stays at full level while the output has the volume, if it has one', async () => {
+    const all = await playing()
+    const { world, session } = all
+    world.volumes = { pods: 0.5 }
+    session.setSettings({ ...PLAIN, ownVolume: true })
+    expect(world.volume).toBe(0.8)
+    await Promise.all([session.setOutput('pods'), pass(500)])
+    expect(world.volume).toBe(1)
+    session.setGain(0.3)
+    expect(world.volume).toBe(1)
+    // It loses its volume, and gets one again that does not go down far enough.
+    world.volumes = {}
+    session.applyVolume()
+    expect(world.volume).toBe(0.3)
+    expect(all.ownVolume.takeOver).not.toHaveBeenCalled()
+    Object.assign(world, { volumes: { pods: 0.5 }, rest: 0.4 })
+    session.applyVolume()
+    expect(all.ownVolume.takeOver).toHaveBeenCalledWith('pods', 0.3)
+    expect(world.volume).toBe(0.4)
+    session.setSettings(PLAIN)
+    expect(world.volume).toBe(0.3)
   })
 })
 

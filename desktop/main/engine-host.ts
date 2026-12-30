@@ -1,15 +1,21 @@
-import { MessageChannelMain, utilityProcess } from 'electron'
+import { MessageChannelMain, app, utilityProcess } from 'electron'
 import type { MessagePortMain, UtilityProcess } from 'electron'
 import { join } from 'node:path'
 
 /** Loading the compiled engine takes a moment; much longer means that it hangs. */
 const START_TIMEOUT_MS = 5000
+/** To fade out and put everything back; an output takes up to a second for each change. */
+const QUIT_TIMEOUT_MS = 5000
 
 let running: Promise<UtilityProcess> | null = null
 
 /** The sound has a process of its own: if it crashes, the window stays. */
 function start(): Promise<UtilityProcess> {
-  const child = utilityProcess.fork(join(__dirname, 'engine.cjs'), [], { serviceName: 'Needle Audio' })
+  const child = utilityProcess.fork(join(__dirname, 'engine.cjs'), [], {
+    serviceName: 'Needle Audio',
+    // What to put back on the outputs after a crash.
+    env: { ...process.env, NEEDLE_NOTES: join(app.getPath('userData'), 'outputs-to-restore.json') },
+  })
   const started = new Promise<UtilityProcess>((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill()
@@ -48,4 +54,15 @@ export async function connectEngine(): Promise<MessagePortMain> {
   const { port1, port2 } = new MessageChannelMain()
   child.postMessage('connect', [port1])
   return port2
+}
+
+/** Lets it leave the outputs as they were. */
+export async function stopEngine(): Promise<void> {
+  const child = await running?.catch(() => null)
+  if (!child) return
+  await new Promise<void>((resolve) => {
+    child.once('exit', () => resolve())
+    setTimeout(resolve, QUIT_TIMEOUT_MS)
+    child.postMessage('quit')
+  })
 }

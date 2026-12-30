@@ -147,7 +147,7 @@ class TestRingBuffer : public Napi::ObjectWrap<TestRingBuffer> {
 struct Playing {
   std::unique_ptr<Pipeline> pipeline;
   std::unique_ptr<InputStream> input;
-  std::unique_ptr<OutputStream> output;
+  std::unique_ptr<Output> output;
 };
 static std::optional<Playing> playing;
 static std::unique_ptr<hardware::Watch> watch;
@@ -183,29 +183,31 @@ static Js defaultOutput(const CallbackInfo& info) {
   return Napi::String::New(info.Env(), hardware::uid(hardware::defaultOutput()));
 }
 
+/** (devices changed, volume changed) */
 static Js onChange(const CallbackInfo& info) {
-  auto call = Napi::ThreadSafeFunction::New(info.Env(), info[0].As<Function>(), "needle devices", 0, 1);
-  // Listening alone does not keep the process running.
-  call.Unref(info.Env());
-  watch = std::make_unique<hardware::Watch>([call] { call.NonBlockingCall(); });
+  const auto caller = [&](const Js& listener) {
+    auto call = Napi::ThreadSafeFunction::New(info.Env(), listener.As<Function>(), "needle devices", 0, 1);
+    // Listening alone does not keep the process running.
+    call.Unref(info.Env());
+    return [call] { call.NonBlockingCall(); };
+  };
+  watch = std::make_unique<hardware::Watch>(caller(info[0]), caller(info[1]));
   // Cleaned up in the opposite order, so before the function it calls.
   info.Env().AddCleanupHook([] { watch.reset(); });
   return info.Env().Undefined();
 }
 
-/** ({ input, output, bufferSeconds, tone }) → { rate, channels } */
+/** ({ input, bufferSeconds, tone }) → { rate, channels }. Then `setOutput` lets it be heard. */
 static Js open(const CallbackInfo& info) {
   const auto options = info[0].As<Object>();
   playing.reset();
   try {
     const auto device = hardware::find(options.Get("input").ToString());
     if (device == kAudioObjectUnknown) throw Failure("input-missing", "the input is not connected");
-    const auto output = outputOf(options.Get("output"));
     Playing next;
     next.input = std::make_unique<InputStream>(device);
     next.pipeline = std::make_unique<Pipeline>(next.input->rate, options.Get("bufferSeconds").ToNumber().DoubleValue(), toneOf(options.Get("tone")));
     next.input->start(*next.pipeline);
-    next.output = std::make_unique<OutputStream>(output, *next.pipeline);
     playing = std::move(next);
   } catch (const Failure& failure) {
     throw error(info.Env(), failure);
@@ -223,13 +225,21 @@ static Js close(const CallbackInfo& info) {
   return info.Env().Undefined();
 }
 
-/** Goes to another output. */
+static Js closeOutput(const CallbackInfo& info) {
+  if (playing) playing->output.reset();
+  follow();
+  return info.Env().Undefined();
+}
+
+/** (uid, spatial): goes to another output. */
 static Js setOutput(const CallbackInfo& info) {
   if (!playing) return info.Env().Undefined();
   try {
     playing->output.reset();
     playing->pipeline->restart();
-    playing->output = std::make_unique<OutputStream>(outputOf(info[0]), *playing->pipeline);
+    const auto device = outputOf(info[0]);
+    if (info[1].ToBoolean()) playing->output = std::make_unique<SpatialOutput>(device, *playing->pipeline);
+    else playing->output = std::make_unique<DirectOutput>(device, *playing->pipeline);
   } catch (const Failure& failure) {
     follow();
     throw error(info.Env(), failure);
@@ -253,9 +263,13 @@ static Js setBuffer(const CallbackInfo& info) {
 static Js stats(const CallbackInfo& info) {
   return playing ? Js(objectOf(info.Env(), playing->pipeline->stats())) : info.Env().Null();
 }
+static double latencySeconds() {
+  return playing->output ? hardware::outputLatencySeconds(playing->output->device) + playing->output->waitingSeconds() : 0;
+}
+
 static Js spectrum(const CallbackInfo& info) {
   if (!playing || !playing->output) return info.Env().Null();
-  return spectrumOf(info.Env(), *playing->pipeline, hardware::outputLatencySeconds(playing->output->device));
+  return spectrumOf(info.Env(), *playing->pipeline, latencySeconds());
 }
 
 /** How the two devices are doing. */
@@ -268,8 +282,47 @@ static Js health(const CallbackInfo& info) {
   o["inputRate"] = hardware::sampleRate(playing->input->device);
   o["output"] = hardware::uid(output);
   o["outputRate"] = hardware::sampleRate(output);
-  o["outputLatencySeconds"] = hardware::outputLatencySeconds(output);
+  o["outputLatencySeconds"] = latencySeconds();
+  o["outputMono"] = Napi::Boolean::New(env, playing->output && playing->output->mono());
   return o;
+}
+
+// What can be set on an output itself. All take its uid first.
+
+static Js claim(const CallbackInfo& info) {
+  return Napi::Boolean::New(info.Env(), hardware::claim(hardware::find(info[0].ToString()), info[1].ToBoolean()));
+}
+static Js sampleRate(const CallbackInfo& info) {
+  return Napi::Number::New(info.Env(), hardware::sampleRate(hardware::find(info[0].ToString())));
+}
+static Js canRunAt(const CallbackInfo& info) {
+  return Napi::Boolean::New(info.Env(), hardware::canRunAt(hardware::find(info[0].ToString()), info[1].ToNumber().DoubleValue()));
+}
+static Js setSampleRate(const CallbackInfo& info) {
+  return hardware::setSampleRate(hardware::find(info[0].ToString()), info[1].ToNumber().DoubleValue()), info.Env().Undefined();
+}
+static Js setDefaultOutput(const CallbackInfo& info) {
+  const auto device = hardware::find(info[0].ToString());
+  if (device != kAudioObjectUnknown) hardware::setDefaultOutput(device);
+  return info.Env().Undefined();
+}
+/** Also tells about its changes from now on. */
+static Js deviceVolume(const CallbackInfo& info) {
+  const auto device = hardware::find(info[0].ToString());
+  if (watch) watch->followVolume(device);
+  const double volume = hardware::volume(device);
+  return volume < 0 ? info.Env().Null() : Js(Napi::Number::New(info.Env(), volume));
+}
+static Js setDeviceVolume(const CallbackInfo& info) {
+  return hardware::setVolume(hardware::find(info[0].ToString()), info[1].ToNumber().DoubleValue()), info.Env().Undefined();
+}
+static Js volumeChangedBy(const CallbackInfo& info) {
+  return Napi::Number::New(info.Env(), hardware::volumeChangedBy(hardware::find(info[0].ToString()), info[1].ToNumber().DoubleValue()));
+}
+
+static Js decibelsBetween(const CallbackInfo& info) {
+  return Napi::Number::New(info.Env(), hardware::decibelsBetween(hardware::find(info[0].ToString()), info[1].ToNumber().DoubleValue(),
+                                                                 info[2].ToNumber().DoubleValue()));
 }
 
 /** Empty again when the app quits, because a key may still be pressed after that. Main thread only. */
@@ -317,6 +370,9 @@ static Object init(Napi::Env env, Object exports) {
       {"devices", devices},     {"defaultOutput", defaultOutput}, {"onChange", onChange},     {"open", open},
       {"close", close},         {"setOutput", setOutput},         {"setVolume", setVolume},   {"setTone", setTone},
       {"setBuffer", setBuffer}, {"stats", stats},                 {"spectrum", spectrum},     {"health", health},
+      {"closeOutput", closeOutput}, {"claim", claim}, {"sampleRate", sampleRate}, {"canRunAt", canRunAt},
+      {"setSampleRate", setSampleRate}, {"setDefaultOutput", setDefaultOutput}, {"deviceVolume", deviceVolume},
+      {"setDeviceVolume", setDeviceVolume}, {"volumeChangedBy", volumeChangedBy}, {"decibelsBetween", decibelsBetween},
       {"onMediaKey", onMediaKey}, {"setNowPlaying", setNowPlaying}};
   for (const auto& [name, function] : functions) exports.Set(name, Function::New(env, function, name));
   // Core Audio must not call into a process that is being taken down.

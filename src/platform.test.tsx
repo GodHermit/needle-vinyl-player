@@ -30,6 +30,12 @@ it('talks about the Mac where the web version talks about the browser', () => {
   expect(screen.getByText(/Everything happens on your Mac/)).toBeInTheDocument()
 
   render(<HowItWorks />)
+  fireEvent.click(screen.getByRole('button', { name: /quality is lost/ }))
+  const lost = screen.getByRole('region', { name: /quality is lost/ })
+  expect(lost).toHaveTextContent('Match the sample rate')
+  expect(lost).toHaveTextContent('Choose “Exclusive”')
+  expect(lost).not.toHaveTextContent('Audio MIDI Setup')
+  fireEvent.click(screen.getByRole('button', { name: /quality is lost/ }))
   for (const name of [/slightly late/, /asks for the microphone/, /clicks and gaps/, /quality is lost/, /your headphones/, /path of the sound/]) {
     const topic = screen.getByRole('button', { name })
     fireEvent.click(topic)

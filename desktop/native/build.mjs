@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url'
 const here = (path) => fileURLToPath(new URL(path, import.meta.url))
 
 /** `output`: where the .node file goes. */
-export const buildNative = (output) => compile(['addon.mm', 'mac/hardware.mm', 'mac/streams.mm'].map(here), output)
+export const buildNative = (output) => compile(['addon.mm', 'mac/hardware.mm', 'mac/spatial.mm', 'mac/streams.mm'].map(here), output)
 
 export function compile(sources, output) {
   mkdirSync(dirname(output), { recursive: true })
-  const frameworks = ['Foundation', 'CoreAudio', 'AudioToolbox', 'MediaPlayer'].flatMap((name) => ['-framework', name])
+  const frameworks = ['Foundation', 'CoreAudio', 'AudioToolbox', 'AVFoundation', 'CoreMedia', 'MediaPlayer'].flatMap((name) => ['-framework', name])
   const headers = ['node-addon-api', 'node-api-headers/include'].flatMap((path) => ['-isystem', here(`../node_modules/${path}`)])
   // prettier-ignore
   const flags = ['-std=c++20', '-O2', '-Wall', '-Wextra', '-Wno-unused-parameter', '-fobjc-arc', '-arch', 'arm64', '-mmacosx-version-min=13.0',

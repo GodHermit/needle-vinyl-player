@@ -1,7 +1,9 @@
 import { displayName, inputKind, isBluetooth, mayFeedBack } from '../lib/audio/devices'
 import type { AudioDevice } from '../lib/audio/devices'
+import type { OutputSettings, OutputState, Way } from '../lib/audio/native-protocol'
 import type { PlayerState } from '../lib/audio/player'
 import type { FailureKind } from '../lib/audio/failure'
+import { isFlat } from '../lib/audio/tone'
 import type { CaptureWarning } from '../lib/audio/types'
 import { DESKTOP } from '../platform'
 
@@ -111,4 +113,37 @@ export function outputNotices(
     )
   }
   return notices
+}
+
+/** What the chosen way means for the rest of the Mac. */
+export function wayNotice(wanted: Way, state: Pick<OutputState, 'way'> | null, name: string): string[] {
+  if (wanted === 'spatial') return ['Choose Fixed or Head Tracked in the sound menu of your Mac.']
+  if (wanted === 'direct') return []
+  return state?.way === 'direct'
+    ? [`${name} cannot be used by one app alone, so it plays directly.`]
+    : [`Other apps are silent on ${name} while a record plays.`]
+}
+
+/** What is done to the music on its way, in words. Every "unchanged" in here has to be true. */
+export function describePath(
+  { info, tone, volume }: Pick<PlayerState, 'info' | 'tone' | 'volume'>,
+  { ownVolume }: Pick<OutputSettings, 'ownVolume'>,
+  state: OutputState | null,
+) {
+  if (!info || !state?.way) return null
+  // Told by the engine, not concluded from the settings.
+  const quieter = state.gain !== null && state.gain !== 1
+  const ownSlider = ownVolume && state.volume !== null
+  const changes = [
+    !isFlat(tone) && 'Changes the sound',
+    quieter && (ownSlider ? 'Turns it down' : `Volume ${volume}%`),
+    state.mono && 'Mixes both sides',
+  ].filter((change) => change !== false)
+  const converted = info.outputRate !== info.inputRate
+  let summary = 'Every sample reaches the output unchanged.'
+  if (state.way === 'spatial') summary = 'macOS changes the sound for Spatial Audio.'
+  else if (!isFlat(tone) || quieter) summary = 'Needle changes the sound the way you set it.'
+  else if (state.mono) summary = 'The output has one speaker, so both sides are mixed into one.'
+  else if (converted) summary = 'Only the sample rate is converted.'
+  return { needle: changes.join(', ') || 'Changes nothing', converted, summary }
 }

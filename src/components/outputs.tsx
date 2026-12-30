@@ -4,12 +4,14 @@ import { useShallow } from 'zustand/react/shallow'
 import { SYSTEM_DEFAULT, findDevice, splitName } from '../lib/audio/devices'
 import type { AudioDevice } from '../lib/audio/devices'
 import { cn } from '../lib/cn'
-import { player, usePlayer } from '../state'
+import { engineLink, player, usePlayer } from '../state'
 import { findLook, setLook, useLooks } from '../state/looks'
 import type { SavedLook } from '../state/looks'
+import { DESKTOP } from '../platform'
 import { DeviceEditor } from './device-editor'
 import { DEVICE_ICONS, guessIcon, isDeviceIcon } from './device-icons'
 import { outputNotices } from './messages'
+import { WayChoice } from './native-output'
 import { Notices } from './notices'
 import { SectionLabel } from './section-label'
 import { ChoiceGroup, ChoiceItem } from './ui'
@@ -112,6 +114,7 @@ export function Outputs({ className }: { className?: string }) {
       </ChoiceGroup>
       {hint && <p className="mt-2 text-sm text-muted">{hint}</p>}
       <Notices>{notices}</Notices>
+      {DESKTOP && engineLink && <WayChoice className="mt-6" />}
     </section>
   )
 }

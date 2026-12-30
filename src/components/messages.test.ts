@@ -3,7 +3,9 @@ import type { PlayerState } from '../lib/audio/player'
 import type { FailureKind } from '../lib/audio/failure'
 import type { SessionInfo } from '../lib/audio/types'
 import type { Status } from '../lib/audio/status'
-import { inputNotices, outputNotices, statusMessage } from './messages'
+import type { OutputState } from '../lib/audio/native-protocol'
+import { FLAT } from '../lib/audio/tone'
+import { describePath, inputNotices, outputNotices, statusMessage, wayNotice } from './messages'
 
 const device = (label: string, connected = true) => ({ id: label, label, connected })
 
@@ -125,5 +127,50 @@ describe('output warnings', () => {
     expect(outputNotices(state({ outputUnstable: true, outputId: speakers }))).toEqual([
       expect.stringContaining('Close busy apps'),
     ])
+  })
+})
+
+describe('wayNotice', () => {
+  it('says what the way means for the rest of the Mac', () => {
+    expect(wayNotice('direct', { way: 'direct' }, 'AirPods Pro')).toEqual([])
+    expect(wayNotice('spatial', null, 'AirPods Pro')[0]).toContain('Head Tracked')
+    expect(wayNotice('exclusive', { way: null }, 'AirPods Pro')[0]).toContain('silent on AirPods Pro')
+  })
+
+  it('says so when an output cannot be used by one app alone', () => {
+    expect(wayNotice('exclusive', { way: 'direct' }, 'AirPods Pro')[0]).toContain('plays directly')
+  })
+})
+
+describe('describePath', () => {
+  const info = { mode: 'native', inputRate: 48_000, contextRate: 48_000, outputRate: 48_000, channels: 2, warnings: [] } as const
+  const output = { sinkId: '', rate: 48_000, volume: 0.5, way: 'direct', gain: 1, mono: false } as const
+  const path = (
+    { volume = 100, outputRate = 48_000, bass = 0, ownVolume = false }: { volume?: number; outputRate?: number; bass?: number; ownVolume?: boolean },
+    state: Partial<OutputState> = {},
+  ) =>
+    describePath(
+      { info: { ...info, warnings: [], outputRate }, tone: FLAT.map((v, i) => (i === 0 ? bass : v)), volume },
+      { ownVolume },
+      { ...output, ...state },
+    )
+
+  it('only promises unchanged samples when that is true', () => {
+    const promise = 'Every sample reaches the output unchanged.'
+    expect(path({})).toEqual({ needle: 'Changes nothing', converted: false, summary: promise })
+    expect(path({ volume: 40, ownVolume: true })?.summary).toBe(promise)
+    expect(path({ volume: 40 }, { gain: 0.16 })).toMatchObject({ needle: 'Volume 40%' })
+    // The output has no volume, so Needle turns the music down after all.
+    expect(path({ volume: 40, ownVolume: true }, { volume: null, gain: 0.16 })).toMatchObject({ needle: 'Volume 40%' })
+    // The output could not go down far enough.
+    expect(path({ ownVolume: true }, { gain: 0.5 })).toMatchObject({ needle: 'Turns it down' })
+    expect(path({}, { mono: true })).toMatchObject({ needle: 'Mixes both sides', summary: expect.stringContaining('one speaker') })
+    for (const change of [{ bass: 3 }, { outputRate: 44_100 }]) expect(path(change)?.summary).not.toBe(promise)
+    for (const state of [{ gain: 0.5 }, { mono: true }]) expect(path({}, state)?.summary).not.toBe(promise)
+    expect(path({}, { way: 'spatial' })?.summary).toContain('Spatial Audio')
+  })
+
+  it('knows nothing while nothing plays', () => {
+    expect(path({}, { way: null })).toBeNull()
   })
 })

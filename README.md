@@ -1,6 +1,6 @@
 # Needle
 
-Plays a USB turntable through any output of your computer: headphones, speakers or Bluetooth. It runs in the browser, can be installed as an app and works without internet.
+Plays a USB turntable through any output of your computer: headphones, speakers or Bluetooth. It runs in the browser, where it can be installed and works without internet, or as an app for the Mac.
 
 **[Open Needle](https://projects.olehproidakov.com/needle-vinyl-player/)** in the browser, or get the [Mac app](#the-mac-app) with Spatial Audio and more control over the output.
 

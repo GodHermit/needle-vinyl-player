@@ -23,6 +23,7 @@ vi.mock('./state', async () => {
         return store.getState()
       },
       canSetBuffer: true,
+      bufferSizes: ['off', 'tiny', 'short', 'normal', 'long'],
       canChooseOutput: true,
       requestAccess: vi.fn(),
       selectInput: vi.fn(),

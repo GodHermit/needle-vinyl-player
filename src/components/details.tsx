@@ -7,8 +7,10 @@ import type { BufferSize } from '../lib/audio/constants'
 import { FIGURES } from '../lib/audio/session-log'
 import type { Figure } from '../lib/audio/session-log'
 import { cn } from '../lib/cn'
-import { player, usePlayer } from '../state'
+import { DESKTOP } from '../platform'
+import { engineLink, player, usePlayer } from '../state'
 import { loadDetails, saveDetails } from '../state/persistence'
+import { OutputSwitches, SoundPath } from './native-output'
 import { SectionLabel } from './section-label'
 import { Button, Field, SimpleSelect } from './ui'
 
@@ -21,10 +23,10 @@ const BUFFER_NAMES: Record<BufferSize, string> = {
   normal: 'Normal',
   long: 'Long',
 }
-const BUFFER_OPTIONS = (Object.keys(BUFFER_NAMES) as BufferSize[]).map((size) => ({
+const bufferOption = (size: BufferSize) => ({
   value: size,
   label: `${BUFFER_NAMES[size]} (${BUFFER_SECONDS[size] * 1000} ms${BUFFER_SECONDS[size] < BUFFER_SECONDS.short ? ', may click' : ''})`,
-}))
+})
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -48,10 +50,14 @@ function Buffer() {
             turntable, but the music starts later.
           </p>
           <p>Choose Long if there are underruns. It cannot help with output dropouts.</p>
-          <p>
-            Very short and Off are for trying out. With Off only the little that the browser itself
-            keeps is left, and gaps before the output cannot be counted.
-          </p>
+          {!DESKTOP || player.bufferSizes.includes('off') ? (
+            <p>
+              Very short and Off are for trying out. With Off only the little that the browser itself
+              keeps is left, and gaps before the output cannot be counted.
+            </p>
+          ) : (
+            <p>Very short is for trying out.</p>
+          )}
         </>
       }
     >
@@ -59,7 +65,7 @@ function Buffer() {
         id="buffer"
         value={buffer}
         onValueChange={(size) => void player.setBuffer(size as BufferSize)}
-        options={BUFFER_OPTIONS}
+        options={player.bufferSizes.map(bufferOption)}
         disabled={!player.canSetBuffer}
       />
       {!player.canSetBuffer && <p className="mt-1 text-sm text-muted">This browser manages the buffer itself.</p>}
@@ -78,9 +84,14 @@ function Facts() {
       <Row label="Status">{failure ? `${status} (${failure})` : status}</Row>
       <Row label="System default is">{systemOutput ?? '–'}</Row>
       <Row label="Mode">{info?.mode ?? '–'}</Row>
-      <Row label="Turntable rate">{hertz(info?.inputRate)}</Row>
-      <Row label="App rate">{hertz(info?.contextRate)}</Row>
-      <Row label="Output rate">{hertz(info?.outputRate)}</Row>
+      {/* The way of the sound shows them already. */}
+      {!(DESKTOP && engineLink) && (
+        <>
+          <Row label="Turntable rate">{hertz(info?.inputRate)}</Row>
+          <Row label="App rate">{hertz(info?.contextRate)}</Row>
+          <Row label="Output rate">{hertz(info?.outputRate)}</Row>
+        </>
+      )}
       <Row label="Channels">{info?.channels ?? '–'}</Row>
       <Row label="Warnings">{info ? info.warnings.join(', ') || 'none' : '–'}</Row>
     </dl>
@@ -194,6 +205,12 @@ export function Details({ className }: { className?: string }) {
           <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-6">
               <Buffer />
+              {DESKTOP && engineLink && (
+                <>
+                  <OutputSwitches />
+                  <SoundPath />
+                </>
+              )}
               <Facts />
             </div>
             <div className="flex min-w-0 flex-col gap-6">

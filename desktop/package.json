@@ -1,0 +1,26 @@
+{
+  "name": "needle-desktop",
+  "productName": "Needle",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Listen to your turntable through any output.",
+  "author": "Oleh Proidakov",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "node ../node_modules/typescript/bin/tsc -p .",
+    "test": "node ../node_modules/vitest/vitest.mjs run",
+    "test:e2e": "node build.mjs && node ../node_modules/@playwright/test/cli.js test",
+    "app": "node build.mjs && electron-builder --mac dir",
+    "dmg": "node build.mjs && electron-builder --mac dmg"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2",
+    "node-addon-api": "^8.9.2",
+    "node-api-headers": "^1.9.0"
+  }
+}

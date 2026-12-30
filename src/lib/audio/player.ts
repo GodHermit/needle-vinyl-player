@@ -10,8 +10,9 @@ import {
 } from './devices'
 import type { AudioDevice, DeviceInfo, RememberedDevice } from './devices'
 import { DropoutMonitor } from './dropout-monitor'
-import { AudioFailure, asFailure } from './session'
-import type { AudioSession, FailureKind, SessionEvents, SessionOptions } from './session'
+import { AudioFailure, asFailure } from './failure'
+import type { FailureKind } from './failure'
+import type { AudioSession, SessionEvents, SessionOptions } from './session'
 import { ReportTotals } from './report-totals'
 import { SessionLog } from './session-log'
 import type { Spectrum } from './spectrum'
@@ -20,7 +21,7 @@ import { canStop, isActive, nextStatus } from './status'
 import type { Status, StatusEvent } from './status'
 import { presetOf } from './tone'
 import type { Tone } from './tone'
-import type { Report, SessionInfo } from './types'
+import type { Engine, Report, SessionInfo } from './types'
 
 export interface Settings {
   input: RememberedDevice | null
@@ -56,9 +57,12 @@ export interface PlayerState {
 }
 
 export interface PlayerEnvironment {
+  engine: Engine
   canChooseOutput: boolean
   /** False in basic mode, where the browser manages the buffer. */
   canSetBuffer: boolean
+  /** The lengths to choose from. A saved one that is not among them becomes Normal. */
+  bufferSizes: readonly BufferSize[]
   /** Asks for access, then stops the temporary stream. */
   requestAccess: () => Promise<void>
   /** Current microphone permission, without asking. */
@@ -85,6 +89,7 @@ export const volumeToGain = (volume: number) => (volume / 100) ** 2
 export class Player {
   state: PlayerState
   readonly canSetBuffer: boolean
+  readonly bufferSizes: readonly BufferSize[]
   readonly canChooseOutput: boolean
 
   private readonly env: PlayerEnvironment
@@ -119,6 +124,7 @@ export class Player {
   constructor(env: PlayerEnvironment, settings: Settings) {
     this.env = env
     this.canSetBuffer = env.canSetBuffer
+    this.bufferSizes = env.bufferSizes
     this.canChooseOutput = env.canChooseOutput
     this.input = settings.input
     this.output = env.canChooseOutput ? settings.output : null
@@ -133,7 +139,7 @@ export class Player {
       volume: settings.volume,
       tone: settings.tone,
       customTone: settings.customTone,
-      buffer: settings.buffer,
+      buffer: env.bufferSizes.includes(settings.buffer) ? settings.buffer : 'normal',
       outputUnstable: false,
       info: null,
     }
@@ -319,7 +325,14 @@ export class Player {
   private async refreshDevices(): Promise<void> {
     if (!this.hasAccess) return
     const refresh = ++this.refreshes
-    const devices = await this.env.enumerateDevices()
+    let devices: DeviceInfo[]
+    try {
+      devices = await this.env.enumerateDevices()
+    } catch (error) {
+      // Only the audio process of the Mac app can fail here.
+      if (refresh === this.refreshes) this.fail(error)
+      return
+    }
     if (refresh !== this.refreshes) return
 
     const inputs = listInputs(devices)

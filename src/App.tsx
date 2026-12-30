@@ -6,9 +6,11 @@ import { PageFooter } from './components/page-footer'
 import { PageHeader } from './components/page-header'
 import { PlayerPanel } from './components/player-panel'
 import { Kbd } from './components/ui'
+import { TitleBar } from './components/title-bar'
 import { UpdateNotice } from './components/update-notice'
 import { useSpaceKey } from './components/use-space-key'
 import { ViewSettings } from './components/view-settings'
+import { DESKTOP } from './platform'
 
 /** Bootstrap `.container`, without its widest steps: 540/720/960/1040px. */
 const container =
@@ -17,21 +19,24 @@ const container =
 export default function App() {
   useSpaceKey()
   return (
-    <div className={`${container} relative pt-12`}>
-      <ViewSettings className="absolute top-3 right-3" />
-      <PageHeader />
-      <main>
-        <BasicMode className="mb-2" />
-        <PlayerPanel className="mt-6" />
-        <p className="mt-2 text-sm text-muted pointer-coarse:hidden">
-          <Kbd>Space</Kbd> or the play/pause key plays and stops
-        </p>
-        <Outputs className="mt-6" />
-        <Details className="mt-8" />
-        <HowItWorks className="mt-12" />
-      </main>
-      <PageFooter />
-      <UpdateNotice />
-    </div>
+    <>
+      {DESKTOP && <TitleBar />}
+      <div className={`${container} relative pt-12`}>
+        <ViewSettings className="absolute top-3 right-3" />
+        <PageHeader />
+        <main>
+          <BasicMode className="mb-2" />
+          <PlayerPanel className="mt-6" />
+          <p className="mt-2 text-sm text-muted pointer-coarse:hidden">
+            <Kbd>Space</Kbd> or the play/pause key plays and stops
+          </p>
+          <Outputs className="mt-6" />
+          <Details className="mt-8" />
+          <HowItWorks className="mt-12" />
+        </main>
+        <PageFooter />
+        <UpdateNotice />
+      </div>
+    </>
   )
 }

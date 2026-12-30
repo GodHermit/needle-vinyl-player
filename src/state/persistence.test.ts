@@ -16,15 +16,34 @@ describe('settings', () => {
       customTone: FLAT.with(9, -12),
       buffer: 'short' as const,
     }
-    saveSettings(settings)
-    expect(loadSettings()).toEqual(settings)
+    saveSettings(settings, 'browser')
+    expect(loadSettings('browser')).toEqual(settings)
+  })
+
+  it('of the first releases can still be read', () => {
+    const saved =
+      '{"input":{"id":"usb","label":"USB"},"output":{"id":"pods","label":"AirPods"},"volume":40,"tone":[5,5,3,1,0,0,0,0,0,0],"customTone":null,"buffer":"off"}'
+    localStorage.setItem('needle', saved)
+    expect(loadSettings('browser')).toEqual(JSON.parse(saved))
+  })
+
+  it('keep the devices of each engine apart, and share the rest', () => {
+    const speakers = { id: 'speakers', label: 'Speakers' }
+    const pods = { id: 'pods', label: 'AirPods Pro' }
+    saveSettings({ ...DEFAULTS, output: speakers, buffer: 'normal' }, 'browser')
+    expect(loadSettings('native').output).toBeNull()
+
+    saveSettings({ ...DEFAULTS, output: pods, volume: 20, buffer: 'normal' }, 'native')
+    expect(loadSettings('native')).toMatchObject({ output: pods, volume: 20 })
+    expect(loadSettings('browser')).toMatchObject({ output: speakers, volume: 20 })
   })
 
   it.each(['', 'null', '{oops', '[]', '{"input":{"id":1},"output":"x","volume":900,"tone":[1,2],"customTone":[0,0,0,0,0,0,0,0,0,13],"buffer":"toString"}'])(
     'fall back to the defaults for %j',
     (saved) => {
       localStorage.setItem('needle', saved)
-      expect(loadSettings()).toEqual(DEFAULTS)
+      expect(loadSettings('browser')).toEqual(DEFAULTS)
+      expect(loadSettings('native')).toEqual(DEFAULTS)
     },
   )
 })

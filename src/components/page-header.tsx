@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
+import { DESKTOP } from '../platform'
 import { useView } from '../state/view'
 
 export type PageHeaderProps = ComponentProps<'header'>
@@ -36,7 +37,7 @@ export function PageHeader({ className, ...props }: PageHeaderProps) {
             ))}
           </ol>
           <p className="m-0 text-sm">
-            Everything happens in your browser. Nothing is recorded or sent over the internet.
+            {`Everything happens ${DESKTOP ? 'on your Mac' : 'in your browser'}. Nothing is recorded or sent over the internet.`}
           </p>
         </div>
       )}

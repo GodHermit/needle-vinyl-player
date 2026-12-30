@@ -1,0 +1,38 @@
+appId: com.olehproidakov.needle
+productName: Needle
+directories:
+  output: out
+  buildResources: resources
+files:
+  - dist/**
+  - package.json
+  # Only for the tests.
+  - '!dist/simulated.cjs'
+asarUnpack:
+  - '**/*.node'
+# Nobody can run other code with the permissions of Needle, such as the one for the microphone.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  # The seal is broken by the changes above; without this, the app does not open.
+  resetAdHocDarwinSignature: true
+mac:
+  category: public.app-category.music
+  icon: resources/icon.png
+  target:
+    - target: dir
+      arch: arm64
+  # Signed on this Mac only, without an Apple account.
+  identity: '-'
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Needle plays your turntable. macOS calls every audio input a microphone.
+dmg:
+  # Without the version, so that the link in the README always leads to the newest one.
+  artifactName: Needle-mac.${ext}
+  # Only the app itself can be signed.
+  sign: false

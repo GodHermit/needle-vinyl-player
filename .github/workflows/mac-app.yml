@@ -1,0 +1,58 @@
+# Builds the Mac app and adds it to the release as Needle-mac.dmg.
+# It is not signed with an Apple certificate, so nothing secret is needed here.
+name: Build the Mac app
+
+on:
+  # Runs on every stable release
+  release:
+    types: [released]
+
+  # By hand it only builds the app, to download from the run
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # Apple silicon, like the app
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: |
+            yarn.lock
+            desktop/yarn.lock
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile && yarn --cwd desktop install --frozen-lockfile
+
+      - name: Check
+        working-directory: desktop
+        run: yarn typecheck && yarn test
+
+      - name: Build
+        working-directory: desktop
+        env:
+          TAG: ${{ github.event.release.tag_name || 'v0.0.0' }}
+        run: yarn dmg -c.extraMetadata.version="${TAG#v}"
+
+      - name: Keep it with this run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v5
+        with:
+          name: Needle-mac
+          path: desktop/out/Needle-mac.dmg
+
+      - name: Add it to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" desktop/out/Needle-mac.dmg --clobber

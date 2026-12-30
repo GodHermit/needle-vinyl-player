@@ -1,8 +1,11 @@
 import { displayName, inputKind, isBluetooth, mayFeedBack } from '../lib/audio/devices'
 import type { AudioDevice } from '../lib/audio/devices'
+import type { OutputSettings, OutputState, Way } from '../lib/audio/native-protocol'
 import type { PlayerState } from '../lib/audio/player'
-import type { FailureKind } from '../lib/audio/session'
+import type { FailureKind } from '../lib/audio/failure'
+import { isFlat } from '../lib/audio/tone'
 import type { CaptureWarning } from '../lib/audio/types'
+import { DESKTOP } from '../platform'
 
 /** All sentences the interface chooses between. Each says what is going on and what to do next. */
 
@@ -12,7 +15,7 @@ const FAILURES: Record<Exclude<FailureKind, 'permission'>, string> = {
   'input-busy': 'Another app is using the turntable. Close that app, then press Play.',
   'input-silent': 'The turntable sends no sound. Unplug it, plug it in again, then press Play.',
   output: 'The output did not start. Choose another one, then press Play.',
-  unknown: 'Something went wrong. Press Play to try again. If it fails again, reload the page.',
+  unknown: `Something went wrong. Press Play to try again. If it fails again, ${DESKTOP ? 'restart Needle' : 'reload the page'}.`,
 }
 
 const deviceName = (devices: AudioDevice[], id: string | null) => devices.find((d) => d.id === id)?.label
@@ -35,9 +38,11 @@ export function statusMessage(
       }
       return state.failure
         ? 'The audio input did not open. Close other apps that use it, then press the button again.'
-        : 'Plug in the turntable, then allow audio input. The browser will call it a microphone.'
+        : `Plug in the turntable, then allow audio input. ${DESKTOP ? 'macOS' : 'The browser'} will call it a microphone.`
     case 'permission-denied':
-      return 'Audio input is blocked. Allow the microphone for this site in the address bar and in System Settings, then press the button again.'
+      return DESKTOP
+        ? 'Audio input is blocked. In System Settings, open Privacy & Security, then Microphone, and allow Needle. Then restart Needle.'
+        : 'Audio input is blocked. Allow the microphone for this site in the address bar and in System Settings, then press the button again.'
     case 'no-turntable':
       return 'No turntable found. Connect it by USB, or choose another input.'
     case 'ready':
@@ -80,7 +85,9 @@ export function inputNotices(state: Pick<PlayerState, 'inputs' | 'inputId' | 'in
   if (processing.length > 0) {
     const advice = warnings.includes('voice-isolation')
       ? 'Set the macOS microphone mode to Standard.'
-      : 'Try another browser, such as Chrome.'
+      : DESKTOP
+        ? 'Restart Needle.'
+        : 'Try another browser, such as Chrome.'
     notices.push(`Something still changes the sound: ${processing.join(', ')}. ${advice}`)
   }
   if (warnings.includes('mono')) notices.push('This input is mono, so both sides play the same.')
@@ -106,4 +113,37 @@ export function outputNotices(
     )
   }
   return notices
+}
+
+/** What the chosen way means for the rest of the Mac. */
+export function wayNotice(wanted: Way, state: Pick<OutputState, 'way'> | null, name: string): string[] {
+  if (wanted === 'spatial') return ['Choose Fixed or Head Tracked in the sound menu of your Mac.']
+  if (wanted === 'direct') return []
+  return state?.way === 'direct'
+    ? [`${name} cannot be used by one app alone, so it plays directly.`]
+    : [`Other apps are silent on ${name} while a record plays.`]
+}
+
+/** What is done to the music on its way, in words. Every "unchanged" in here has to be true. */
+export function describePath(
+  { info, tone, volume }: Pick<PlayerState, 'info' | 'tone' | 'volume'>,
+  { ownVolume }: Pick<OutputSettings, 'ownVolume'>,
+  state: OutputState | null,
+) {
+  if (!info || !state?.way) return null
+  // Told by the engine, not concluded from the settings.
+  const quieter = state.gain !== null && state.gain !== 1
+  const ownSlider = ownVolume && state.volume !== null
+  const changes = [
+    !isFlat(tone) && 'Changes the sound',
+    quieter && (ownSlider ? 'Turns it down' : `Volume ${volume}%`),
+    state.mono && 'Mixes both sides',
+  ].filter((change) => change !== false)
+  const converted = info.outputRate !== info.inputRate
+  let summary = 'Every sample reaches the output unchanged.'
+  if (state.way === 'spatial') summary = 'macOS changes the sound for Spatial Audio.'
+  else if (!isFlat(tone) || quieter) summary = 'Needle changes the sound the way you set it.'
+  else if (state.mono) summary = 'The output has one speaker, so both sides are mixed into one.'
+  else if (converted) summary = 'Only the sample rate is converted.'
+  return { needle: changes.join(', ') || 'Changes nothing', converted, summary }
 }

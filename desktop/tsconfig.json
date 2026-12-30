@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
+    "types": ["../node_modules/@types/node", "../node_modules/vite/client"]
+  },
+  "include": ["main", "preload", "engine", "test", "e2e", "vitest.config.ts", "playwright.config.ts", "../src/lib/audio/browser-types.d.ts"]
+}

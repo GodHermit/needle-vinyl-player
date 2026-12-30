@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BUFFER_SIZES } from './constants'
 import type { DeviceInfo } from './devices'
 import { Player, volumeToGain } from './player'
 import type { Settings } from './player'
-import { AudioFailure } from './session'
+import { AudioFailure } from './failure'
 import type { SessionEvents, SessionOptions } from './session'
 import { FLAT, TONE_PRESETS } from './tone'
 import type { Tone } from './tone'
@@ -57,6 +58,7 @@ function setup({
   devices = [MIC, USB, SPEAKERS, PODS],
   access = 'granted' as PermissionState,
   settings = NOTHING,
+  bufferSizes = BUFFER_SIZES,
 } = {}) {
   const sessions: FakeSession[] = []
   let deviceChange = () => {}
@@ -86,6 +88,8 @@ function setup({
     {
       canChooseOutput: true,
       canSetBuffer: true,
+      engine: 'browser',
+      bufferSizes,
       requestAccess: () => world.requestAccess(),
       queryAccess: async () => world.access,
       onAccessChange: () => {},
@@ -268,6 +272,13 @@ describe('choosing devices', () => {
     await world.player.stop()
     await world.player.play()
     expect(world.last.options.bufferSeconds).toBe(1.5)
+  })
+
+  it('uses the normal buffer when the engine does not know the saved one', async () => {
+    const world = setup({ settings: { ...NOTHING, buffer: 'off' }, bufferSizes: ['tiny', 'short', 'normal', 'long'] })
+    await world.player.init()
+    await world.player.play()
+    expect(world.last.options.bufferSeconds).toBe(0.6)
   })
 
   it('starts again to switch the buffer off or on, but only if it plays', async () => {

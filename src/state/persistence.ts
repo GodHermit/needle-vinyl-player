@@ -2,6 +2,7 @@ import { BUFFER_SECONDS } from '../lib/audio/constants'
 import type { BufferSize } from '../lib/audio/constants'
 import type { Settings } from '../lib/audio/player'
 import { FLAT, parseTone } from '../lib/audio/tone'
+import type { Engine } from '../lib/audio/types'
 
 const KEY = 'needle'
 
@@ -16,28 +17,40 @@ const device = (value: unknown): Settings['input'] => {
 const isBufferSize = (value: unknown): value is BufferSize =>
   typeof value === 'string' && Object.hasOwn(BUFFER_SECONDS, value)
 
-/** Remembered devices, volume, tone and buffer. Anything missing or damaged falls back to the defaults. */
-export function loadSettings(): Settings {
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+function read(): Record<string, unknown> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (typeof saved !== 'object' || saved === null) return DEFAULTS
-    const { input, output, volume, tone, customTone, buffer } = saved as Record<string, unknown>
-    return {
-      input: device(input),
-      output: device(output),
-      volume: typeof volume === 'number' && volume >= 0 && volume <= 100 ? volume : DEFAULTS.volume,
-      tone: parseTone(tone) ?? DEFAULTS.tone,
-      customTone: parseTone(customTone),
-      buffer: isBufferSize(buffer) ? buffer : DEFAULTS.buffer,
-    }
+    return isRecord(saved) ? saved : {}
   } catch {
-    return DEFAULTS
+    return {}
   }
 }
 
-export function saveSettings(settings: Settings): void {
+/**
+ * Remembered devices, volume, tone and buffer. Anything missing or damaged falls back to the defaults.
+ * The native engine has devices of its own: the same headphones have another id there, and an output
+ * is found by its id only.
+ */
+export function loadSettings(engine: Engine): Settings {
+  const saved = read()
+  const { volume, tone, customTone, buffer } = saved
+  const { input, output } = engine === 'browser' ? saved : isRecord(saved.native) ? saved.native : {}
+  return {
+    input: device(input),
+    output: device(output),
+    volume: typeof volume === 'number' && volume >= 0 && volume <= 100 ? volume : DEFAULTS.volume,
+    tone: parseTone(tone) ?? DEFAULTS.tone,
+    customTone: parseTone(customTone),
+    buffer: isBufferSize(buffer) ? buffer : DEFAULTS.buffer,
+  }
+}
+
+export function saveSettings({ input, output, ...shared }: Settings, engine: Engine): void {
+  const devices = engine === 'browser' ? { input, output } : { native: { input, output } }
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings))
+    localStorage.setItem(KEY, JSON.stringify({ ...read(), ...devices, ...shared }))
   } catch {
     // Private windows may refuse storage; the app works without it.
   }

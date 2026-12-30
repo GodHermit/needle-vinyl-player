@@ -69,7 +69,9 @@ export class OwnVolume {
     if (turn !== this.turn) return
     const { lowered } = this
     this.lowered = null
-    if (lowered && near(this.hardware.deviceVolume(lowered.uid), lowered.to)) {
+    const now = lowered && this.hardware.deviceVolume(lowered.uid)
+    // Silence is always meant, however near it is.
+    if (lowered && near(now, lowered.to) && (now !== 0 || lowered.to === 0)) {
       this.hardware.setDeviceVolume(lowered.uid, lowered.from)
     }
   }

@@ -325,6 +325,16 @@ describe('OwnVolume', () => {
     expect(volumes.pods).toBe(0.3)
   })
 
+  it('leaves an output silent that somebody has silenced', async () => {
+    const { volumes, own } = setup()
+    volumes.pods = 0.22
+    await done(own.takeOver('pods', 0.1))
+    expect(volumes.pods).toBeCloseTo(0.02)
+    volumes.pods = 0
+    await done(own.giveBack(quiet()))
+    expect(volumes.pods).toBe(0)
+  })
+
   it('leaves an output without a volume alone', async () => {
     const { volumes, own } = setup()
     await done(own.takeOver('monitor', 0.1))

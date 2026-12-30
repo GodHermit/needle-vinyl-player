@@ -5,10 +5,12 @@ import './index.css'
 import App from './App.tsx'
 import { DESKTOP } from './platform'
 import { player } from './state'
+import { connectDesktop } from './state/desktop'
 import { connectUpdates } from './state/updates'
 import { connectView } from './state/view'
 
 connectView()
+if (DESKTOP && window.needle) connectDesktop(window.needle)
 
 // Lists the devices if access was granted on an earlier visit. Never asks and never plays.
 void player.init()

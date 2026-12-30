@@ -1,0 +1,22 @@
+{
+  "name": "needle-desktop",
+  "productName": "Needle",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Listen to your turntable through any output.",
+  "author": "Oleh Proidakov",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "tsc -p .",
+    "test:e2e": "node build.mjs && playwright test",
+    "app": "node build.mjs && electron-builder --mac dir"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

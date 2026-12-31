@@ -43,6 +43,9 @@ jobs:
 
       - name: Sign and pack
         working-directory: desktop
+        env:
+          # electron-builder does not sign in pull requests, to protect certificates. This one is worth nothing.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: |
           /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=Test \
             -addext basicConstraints=critical,CA:false -addext keyUsage=critical,digitalSignature \

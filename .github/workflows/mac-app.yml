@@ -53,7 +53,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name || 'v0.0.0' }}
           NEEDLE_CERTIFICATE: ${{ secrets.NEEDLE_CERTIFICATE }}
           NEEDLE_CERTIFICATE_PASSWORD: ${{ secrets.NEEDLE_CERTIFICATE_PASSWORD }}
-        run: yarn electron-builder --mac dmg -c.extraMetadata.version="${TAG#v}" && yarn update-files
+        run: yarn electron-builder --mac dmg --publish never -c.extraMetadata.version="${TAG#v}" && yarn update-files
 
       - name: Keep it with this run
         uses: actions/upload-artifact@v7

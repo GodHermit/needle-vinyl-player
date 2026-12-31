@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 696" width="840" height="696" role="img" aria-label="The path of the sound in the browser and in the Mac app">
+<style>
+svg { --bg: #141517; --fg: #f1f3f5; --muted: #9aa2aa; --border: #3b4046; --surface: #1d1f22; --band: #2b2f33; --accent: #5a9cff; --primary: #ffffff; --on: #000000 }
+text { font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--fg) }
+.b { font-weight: 600 } .h { font-size: 18px; font-weight: 600 } .s { font-size: 13px; fill: var(--muted) } .c { text-anchor: middle } .e { text-anchor: end } .a { fill: var(--accent) }
+.box { fill: var(--bg); stroke: var(--border); stroke-width: 2 } .group { fill: var(--surface) } .solid { fill: var(--primary) } .on { fill: var(--on) }
+.line { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round } .blue { stroke: var(--accent) }
+</style>
+<rect width="840" height="696" rx="8" fill="var(--bg)"/>
+<rect class="solid" x="270" y="20" width="300" height="54" rx="6"/>
+<text class="b c on" x="420" y="44">Turntable</text><text class="s c on" x="420" y="63">Digital sound over USB</text>
+<rect class="group" x="20" y="110" width="390" height="472" rx="8"/><text class="h" x="40" y="142">Browser</text>
+<path class="line" d="M420 74V92H215V110"/>
+<path class="line " d="M215 110V162M210 156L215 162L220 156"/>
+<rect class="box" x="65" y="162" width="300" height="54" rx="6"/>
+<text class="b c " x="215" y="186">Reading</text><text class="s c " x="215" y="205">MediaStreamTrackProcessor, in a worker</text>
+<path class="line " d="M215 216V240M210 234L215 240L220 234"/>
+<rect class="box" x="65" y="240" width="300" height="54" rx="6"/>
+<text class="b c " x="215" y="264">Ring buffer</text><text class="s c " x="215" y="283">AudioWorklet</text>
+<path class="line " d="M215 294V318M210 312L215 318L220 312"/>
+<rect class="box" x="65" y="318" width="300" height="54" rx="6"/>
+<text class="b c " x="215" y="342">Sound</text><text class="s c " x="215" y="361">Ten filters of Web Audio</text>
+<path class="line " d="M215 372V396M210 390L215 396L220 390"/>
+<rect class="box" x="65" y="396" width="300" height="54" rx="6"/>
+<text class="b c " x="215" y="420">Volume</text><text class="s c " x="215" y="439">Web Audio</text>
+<path class="line blue" d="M215 306H378V384H222M228 379L222 384L228 389"/>
+<text class="s a c" transform="translate(387 345) rotate(90)" style="fill:var(--accent)">Flat</text>
+<path class="line " d="M215 450V474M210 468L215 474L220 468"/>
+<rect class="box" x="65" y="474" width="300" height="72" rx="6"/>
+<text class="b c " x="215" y="507">Chosen output</text><text class="s c " x="215" y="526">The browser passes the music on</text>
+<path class="line" d="M215 546V600H420"/>
+<rect class="group" x="430" y="110" width="390" height="472" rx="8"/><text class="h" x="450" y="142">Mac app</text>
+<path class="line" d="M420 74V92H625V110"/>
+<path class="line " d="M625 110V162M620 156L625 162L630 156"/>
+<rect class="box" x="475" y="162" width="300" height="54" rx="6"/>
+<text class="b c " x="625" y="186">Reading</text><text class="s c " x="625" y="205">Core Audio</text>
+<path class="line " d="M625 216V240M620 234L625 240L630 234"/>
+<rect class="box" x="475" y="240" width="300" height="54" rx="6"/>
+<text class="b c " x="625" y="264">Ring buffer</text><text class="s c " x="625" y="283">C++, with the same rules</text>
+<path class="line " d="M625 294V318M620 312L625 318L630 312"/>
+<rect class="box" x="475" y="318" width="300" height="54" rx="6"/>
+<text class="b c " x="625" y="342">Sound</text><text class="s c " x="625" y="361">Ten filters in C++</text>
+<path class="line " d="M625 372V396M620 390L625 396L630 390"/>
+<rect class="box" x="475" y="396" width="300" height="54" rx="6"/>
+<text class="b c " x="625" y="420">Volume</text><text class="s c " x="625" y="439">Of Needle, or of the output itself</text>
+<path class="line blue" d="M625 306H788V384H632M638 379L632 384L638 389"/>
+<text class="s a c" transform="translate(797 345) rotate(90)" style="fill:var(--accent)">Flat</text>
+<path class="line" d="M625 450V462M505 474V462H745V474"/>
+<path class="line " d="M505 462V474M500 468L505 474L510 468"/>
+<path class="line " d="M625 462V474M620 468L625 474L630 468"/>
+<path class="line " d="M745 462V474M740 468L745 474L750 468"/>
+<path class="line" d="M505 546V558H745V546M625 546V600H420"/>
+<rect class="box" x="450" y="474" width="110" height="72" rx="6"/>
+<text class="b c " x="505" y="507">Direct</text><text class="s c " x="505" y="526">next to others</text>
+<rect class="box" x="570" y="474" width="110" height="72" rx="6"/>
+<text class="b c " x="625" y="507">Spatial Audio</text><text class="s c " x="625" y="526">by macOS</text>
+<rect class="box" x="690" y="474" width="110" height="72" rx="6"/>
+<text class="b c " x="745" y="507">Exclusive</text><text class="s c " x="745" y="526">no other app</text>
+<path class="line " d="M420 600V622M415 616L420 622L425 616"/>
+<rect class="solid" x="270" y="622" width="300" height="54" rx="6"/>
+<text class="b c on" x="420" y="646">Headphones or speakers</text><text class="s c on" x="420" y="665">By cable or Bluetooth</text>
+</svg>

@@ -37,7 +37,9 @@ export function PageHeader({ className, ...props }: PageHeaderProps) {
             ))}
           </ol>
           <p className="m-0 text-sm">
-            {`Everything happens ${DESKTOP ? 'on your Mac' : 'in your browser'}. Nothing is recorded or sent over the internet.`}
+            {DESKTOP
+              ? 'Everything happens on your Mac. The music is not recorded or sent over the internet.'
+              : 'Everything happens in your browser. Nothing is recorded or sent over the internet.'}
           </p>
         </div>
       )}

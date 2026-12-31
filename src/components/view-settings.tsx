@@ -2,8 +2,11 @@ import { useId } from 'react'
 import { MonitorIcon, MoonIcon, SettingsIcon, SunIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { DESKTOP } from '../platform'
 import { THEMES, setView, useView } from '../state/view'
 import type { Theme } from '../state/view'
+import { AppUpdateSettings } from './app-update'
+import { SETTINGS_BUTTON } from './settings-button'
 import { ChoiceGroup, ChoiceItem, Label, Popover, PopoverContent, PopoverTrigger, Switch } from './ui'
 import { buttonVariants } from './ui/variants'
 
@@ -20,6 +23,7 @@ export function ViewSettings({ className }: { className?: string }) {
   return (
     <Popover>
       <PopoverTrigger
+        id={SETTINGS_BUTTON}
         aria-label="Settings"
         title="Settings"
         className={buttonVariants({ className: cn('w-10 px-0', className) })}
@@ -58,6 +62,7 @@ export function ViewSettings({ className }: { className?: string }) {
             onCheckedChange={(checked) => setView({ instructions: checked })}
           />
         </div>
+        {DESKTOP && <AppUpdateSettings />}
       </PopoverContent>
     </Popover>
   )

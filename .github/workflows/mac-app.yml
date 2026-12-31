@@ -1,5 +1,5 @@
-# Builds the Mac app and adds it to the release as Needle-mac.dmg.
-# It is not signed with an Apple certificate, so nothing secret is needed here.
+# Builds the Mac app and adds it to the release: Needle-mac.dmg to download, and the files Needle updates itself with.
+# It is signed with a certificate of its own, not one from Apple: see CONTRIBUTING.md.
 name: Build the Mac app
 
 on:
@@ -11,15 +11,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     # Apple silicon, like the app
     runs-on: macos-latest
+    # Only this environment has the certificate, and only for version tags. So a run by hand needs a tag too.
+    environment: production
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -37,22 +41,50 @@ jobs:
         working-directory: desktop
         run: yarn typecheck && yarn test
 
+      # Without the certificate, so that the tools for this step never see it.
       - name: Build
+        working-directory: desktop
+        run: yarn build
+
+      # The second part fails if the app was not signed with the certificate.
+      - name: Sign and pack
         working-directory: desktop
         env:
           TAG: ${{ github.event.release.tag_name || 'v0.0.0' }}
-        run: yarn dmg -c.extraMetadata.version="${TAG#v}"
+          NEEDLE_CERTIFICATE: ${{ secrets.NEEDLE_CERTIFICATE }}
+          NEEDLE_CERTIFICATE_PASSWORD: ${{ secrets.NEEDLE_CERTIFICATE_PASSWORD }}
+        run: yarn electron-builder --mac dmg -c.extraMetadata.version="${TAG#v}" && yarn update-files
 
       - name: Keep it with this run
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Needle-mac
-          path: desktop/out/Needle-mac.dmg
+          path: |
+            desktop/out/Needle-mac.dmg
+            desktop/out/Needle-mac.zip
+            desktop/out/Needle-mac.json
+          if-no-files-found: error
 
+  # On its own, because only this part may change the release.
+  release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the app
+        uses: actions/download-artifact@v8
+        with:
+          name: Needle-mac
+
+      # Once the .dmg is there, every Needle looks for the other two. So it comes last, and goes first if this runs again.
       - name: Add it to the release
-        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" desktop/out/Needle-mac.dmg --clobber
+        run: |
+          gh release delete-asset "$TAG" Needle-mac.dmg --yes || true
+          gh release upload "$TAG" Needle-mac.zip Needle-mac.json --clobber
+          gh release upload "$TAG" Needle-mac.dmg

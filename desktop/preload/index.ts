@@ -10,6 +10,9 @@ const bridge: DesktopBridge = {
   onMediaKey: (listener) => void ipcRenderer.on('media-key', (_event, key) => listener(key)),
   microphone: () => ipcRenderer.invoke('microphone'),
   askForMicrophone: () => ipcRenderer.invoke('ask-for-microphone'),
+  findUpdate: () => ipcRenderer.invoke('find-update'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
+  installUpdate: () => ipcRenderer.send('install-update'),
   setTheme: (theme) => ipcRenderer.send('theme', theme),
   setPlaying: (playing) => ipcRenderer.send('playing', playing),
 }

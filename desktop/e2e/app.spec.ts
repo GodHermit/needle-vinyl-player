@@ -58,6 +58,9 @@ test('gives the page nothing but what it needs', async ({ needle: { app, page } 
     bridge: [
       'askForMicrophone',
       'connectEngine',
+      'downloadUpdate',
+      'findUpdate',
+      'installUpdate',
       'microphone',
       'native',
       'onMediaKey',
@@ -83,6 +86,67 @@ test('gives the page nothing but what it needs', async ({ needle: { app, page } 
   expect(page.url()).toBe('app://needle/')
   await page.evaluate(() => void window.open('app://needle/other'))
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+})
+
+test('tells about a new version, only while no record plays', async ({ needle: { app, page } }) => {
+  const publish = (version: string) =>
+    app.evaluate(({ ipcMain }, found) => {
+      ipcMain.removeHandler('find-update')
+      ipcMain.handle('find-update', () => found)
+    }, { version, byItself: false })
+  await app.evaluate(({ app, shell }) => {
+    shell.openExternal = async (url) => void app.emit('opened', url)
+  })
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  const notice = page.getByText('Needle 99.1.1 is available', { exact: true })
+
+  await settings.click()
+  await page.getByRole('button', { name: 'Check now' }).click()
+  await expect(page.getByText('There is no new version to download.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/check.png' })
+  await publish('99.1.1')
+  await page.getByRole('button', { name: 'Check now' }).click()
+  await expect(page.getByText('Needle 99.1.1 is available.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/found.png' })
+  await page.keyboard.press('Escape')
+  await expect(notice).toBeVisible()
+  await page.screenshot({ path: 'test-results/notice.png' })
+
+  await play(page)
+  await expect(notice).toBeHidden()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(notice).toBeVisible()
+
+  // From the settings, which close for it.
+  await settings.click()
+  const opened = app.evaluate(({ app }) => new Promise((resolve) => app.once('opened' as 'activate', resolve)))
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Download' }).click()
+  expect(await opened).toBe('https://github.com/GodHermit/needle-vinyl-player/releases/latest/download/Needle-mac.dmg')
+  const steps = page.getByRole('dialog', { name: 'Install Needle 99.1.1' })
+  await expect(steps.getByText(/^Quit Needle/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/install.png' })
+  await steps.getByRole('button', { name: 'Close' }).click()
+  await expect(steps).toBeHidden()
+  await expect(settings).toBeFocused()
+  await expect(notice).toBeHidden()
+
+  // One that it can install by itself.
+  await app.evaluate(({ app, ipcMain }) => {
+    ipcMain.removeHandler('find-update')
+    ipcMain.handle('find-update', () => ({ version: '99.1.2', byItself: true }))
+    ipcMain.removeHandler('download-update')
+    ipcMain.handle('download-update', () => true)
+    ipcMain.removeAllListeners('install-update')
+    ipcMain.on('install-update', () => app.emit('installed'))
+  })
+  await settings.click()
+  await page.getByRole('button', { name: 'Check now' }).click()
+  await expect(page.getByText('Needle 99.1.2 is ready', { exact: true })).toBeVisible()
+  await page.screenshot({ path: 'test-results/ready.png' })
+  const installed = app.evaluate(({ app }) => new Promise<void>((resolve) => app.once('installed' as 'activate', () => resolve())))
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Restart' }).click()
+  await installed
+  expect(page.url()).toBe('app://needle/')
 })
 
 test('has a title bar in the colour of the page, and follows its theme', async ({ needle: { app, page } }) => {

@@ -26,8 +26,11 @@ mac:
   target:
     - target: dir
       arch: arm64
-  # Signed on this Mac only, without an Apple account.
+  # Without an Apple account. sign.mjs uses the certificate of Needle, if it is given.
   identity: '-'
+  sign: ./sign.mjs
+  # Apple's clock does not know this certificate.
+  timestamp: none
   hardenedRuntime: false
   extendInfo:
     NSMicrophoneUsageDescription: Needle plays your turntable. macOS calls every audio input a microphone.

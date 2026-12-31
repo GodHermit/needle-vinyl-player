@@ -1,4 +1,4 @@
-import { DESKTOP } from '../platform'
+import { DESKTOP, onMac } from '../platform'
 import { player } from '../state'
 import { Badge, InfoTip } from './ui'
 
@@ -30,7 +30,7 @@ export function BasicMode({ className }: { className?: string }) {
             This browser does not give Needle direct access to the sound, so the browser manages the
             buffer itself. Small gaps are possible and cannot be counted.
           </p>
-          <p>For the cleanest sound, open Needle in Chrome on a computer.</p>
+          <p>{`For the cleanest sound, open Needle in Chrome on a computer${onMac() ? ', or use the Mac app' : ''}.`}</p>
         </InfoTip>
       </div>
     </div>

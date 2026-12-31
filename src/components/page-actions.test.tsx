@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAC_APP, REPOSITORY } from '../links'
 import { PageActions } from './page-actions'
 
-function pretend(platform: string, maxTouchPoints = 0) {
-  vi.stubGlobal('navigator', Object.create(navigator, { platform: { value: platform }, maxTouchPoints: { value: maxTouchPoints } }))
+function pretend(platform: string, { fingers = 0, turns = false } = {}) {
+  vi.stubGlobal('navigator', Object.create(navigator, { platform: { value: platform }, maxTouchPoints: { value: fingers } }))
+  // Only phones and tablets know how they are held.
+  if (turns) vi.stubGlobal('orientation', 0)
 }
 
 /** What was downloaded, and where the page would have gone. */
@@ -47,11 +49,17 @@ describe('PageActions', () => {
     expect(opened).toHaveLength(1)
   })
 
+  it('offers the Mac app on a MacBook with a touch screen', () => {
+    pretend('MacIntel', { fingers: 10 })
+    render(<PageActions />)
+    expect(screen.getByRole('button', { name: 'Mac app' })).toBeInTheDocument()
+  })
+
   it.each([
-    ['Windows', 'Win32', 0],
-    ['an iPad', 'MacIntel', 5],
-  ])('does not offer the Mac app on %s', (_name, platform, fingers) => {
-    pretend(platform, fingers)
+    ['Windows', 'Win32', {}],
+    ['an iPad', 'MacIntel', { fingers: 5, turns: true }],
+  ])('does not offer the Mac app on %s', (_name, platform, device) => {
+    pretend(platform, device)
     render(<PageActions />)
     expect(screen.queryByRole('button', { name: 'Mac app' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()

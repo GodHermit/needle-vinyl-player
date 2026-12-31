@@ -1,10 +1,8 @@
 import { DownloadIcon } from 'lucide-react'
 import { MAC_APP, REPOSITORY } from '../links'
+import { onMac } from '../platform'
 import { Dialog, DialogContent, DialogTrigger } from './ui'
 import { buttonVariants } from './ui/variants'
-
-/** An iPad calls itself a Mac, but can be touched with more than one finger. */
-const onMac = () => navigator.platform.startsWith('Mac') && navigator.maxTouchPoints < 2
 
 /** In a tab of its own, which closes by itself: an error page must not replace this one while a record plays. */
 function download(): void {
@@ -62,7 +60,7 @@ export function MacApp() {
         </ol>
         <p className="mt-5 mb-0 text-sm text-muted">
           It adds Spatial Audio for AirPods and more control over the output.{' '}
-          <a href={`${REPOSITORY}#the-mac-app`} target="_blank" rel="noopener noreferrer">
+          <a href={`${REPOSITORY}#browser-or-mac-app`} target="_blank" rel="noopener noreferrer">
             Compare it with the browser
           </a>
         </p>

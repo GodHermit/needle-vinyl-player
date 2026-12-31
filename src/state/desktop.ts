@@ -1,5 +1,6 @@
 import type { DesktopBridge } from '../lib/desktop-bridge'
 import { canStop } from '../lib/audio/status'
+import { connectAppUpdates } from './app-updates'
 import { connectOutput } from './output-settings'
 import { engineLink, player } from './store'
 import { useView } from './view'
@@ -12,6 +13,7 @@ export function connectDesktop(bridge: DesktopBridge): void {
   })
 
   if (engineLink) connectOutput(engineLink)
+  connectAppUpdates()
 
   bridge.onMediaKey((key) => {
     const stop = key === 'stop' || (key === 'toggle' && canStop(player.state.status))

@@ -9,7 +9,7 @@ Needle plays a USB turntable on your headphones or speakers, wired or Bluetooth,
   <img src="docs/screenshots/player.png" alt="Needle playing a record: the turntable and sound menus, the live equalizer with the sound drawn as a line, the Stop button, the volume, and the outputs to play through, with AirPods chosen">
 </picture>
 
-Needle only listens. It does not record, has no accounts, and sends nothing over the internet.
+Needle only listens. It does not record, has no accounts, and does not send the music over the internet. The Mac app gets new versions from GitHub; you can switch that off.
 
 ## Browser or Mac app
 
@@ -24,7 +24,7 @@ Both play records and look the same. The browser needs no installation. The Mac 
 | Same **sample rate** for the turntable and the output | By hand | By itself, where the output allows it |
 | The slider moves the **volume of the output**, and the music stays unchanged | No | Yes, if you switch it on |
 | Works without internet | After the first visit | Yes |
-| New versions | Needle says **Update ready** and waits for your click | You download them |
+| New versions | Needle says **Update ready** and waits for your click | Needle downloads them and installs them when you quit |
 
 ## Installing
 
@@ -40,7 +40,11 @@ An update never reloads the page while a record plays.
 2. Open Needle once. macOS stops it, because Needle is not registered with Apple. Close that message.
 3. Go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
 
-The app does not look for updates. New versions are on the [page with all releases](https://github.com/GodHermit/needle-vinyl-player/releases); install them the same way. macOS may then ask for the microphone again.
+After that, Needle updates itself. It downloads a new version in the background and says when it is ready, but not while a record plays. Press **Restart**, or go on; the new version is installed when you quit.
+
+Every version is signed with the certificate of Needle. If a new one has another certificate, Needle does not install it, but asks you to download it once again. It also asks if your account may not change the app. macOS may then ask for the microphone again. All versions are on the [page with all releases](https://github.com/GodHermit/needle-vinyl-player/releases).
+
+Needle asks GitHub for new versions when it opens, and once a day while it stays open. To switch that off, or to check right away, open the settings (the gear).
 
 ## Before the first record
 
@@ -62,7 +66,7 @@ On a Mac, two settings are worth checking once:
 | **Sound** | Presets, or your own sound: **Adjust** draws it as a line with ten points over the live bars. **Reset** goes back to Flat. |
 | **Volume** | Volume of Needle only. The Mac app can move the volume of the output instead. |
 | **Show details** | Levels, sample rates, the buffer and a count of everything that could be heard as a click. |
-| **Settings** (the gear) | A light or dark theme, or the one of the system. The instructions below the title can be hidden. |
+| **Settings** (the gear) | A light or dark theme, or the one of the system. The instructions below the title can be hidden. The Mac app also has its updates here. |
 
 With the **Flat** sound at 100% volume, Needle does not change a single sample. Presets that raise something make everything quieter by the same amount, so that loud music does not distort.
 

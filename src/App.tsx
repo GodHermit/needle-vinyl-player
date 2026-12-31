@@ -1,3 +1,4 @@
+import { AppUpdateNotice } from './components/app-update'
 import { BasicMode } from './components/basic-mode'
 import { Details } from './components/details'
 import { HowItWorks } from './components/how-it-works'
@@ -35,7 +36,7 @@ export default function App() {
           <HowItWorks className="mt-12" />
         </main>
         <PageFooter />
-        <UpdateNotice />
+        {DESKTOP ? <AppUpdateNotice /> : <UpdateNotice />}
       </div>
     </>
   )

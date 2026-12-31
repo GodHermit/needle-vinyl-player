@@ -1,4 +1,4 @@
-import { BrowserWindow, app, ipcMain, nativeTheme, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { BrowserWindow, app, autoUpdater, ipcMain, nativeTheme, powerSaveBlocker, protocol, session, shell } from 'electron'
 import { join } from 'node:path'
 import type { MediaKeys } from '../engine/addon'
 import { connectEngine, startEngine, stopEngine } from './engine-host'
@@ -6,6 +6,7 @@ import { mediaKeys } from './media-keys'
 import { setMenu } from './menu'
 import { askForMicrophone, microphone } from './microphone'
 import { PAGE, SCHEME, servePage } from './page'
+import { downloadUpdate, findUpdate, installUpdate } from './updates'
 
 /** The backgrounds of the page (src/index.css), for the moment before it is painted. */
 const BACKGROUND = { light: '#ffffff', dark: '#141517' }
@@ -97,6 +98,9 @@ function limitPermissions(): void {
 function answerPage(native: boolean): void {
   ipcMain.handle('microphone', microphone)
   ipcMain.handle('ask-for-microphone', askForMicrophone)
+  ipcMain.handle('find-update', findUpdate)
+  ipcMain.handle('download-update', downloadUpdate)
+  ipcMain.on('install-update', installUpdate)
   ipcMain.on('theme', (_event, theme: unknown) => {
     if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme
   })
@@ -118,6 +122,8 @@ if (app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow)
   app.on('activate', showWindow)
   app.on('before-quit', () => (quitting = true))
+  // An update closes the windows first.
+  autoUpdater.on('before-quit-for-update', () => (quitting = true))
   let stopped = false
   app.on('will-quit', (event) => {
     if (stopped) return

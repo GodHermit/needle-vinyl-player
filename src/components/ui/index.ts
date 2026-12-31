@@ -4,6 +4,7 @@ export { ChoiceGroup, ChoiceItem, type ChoiceGroupProps, type ChoiceItemProps } 
 export { Dialog, DialogContent, DialogTrigger, type DialogContentProps } from './dialog'
 export { Fader, type FaderProps } from './fader'
 export { Field, Label, type FieldProps, type LabelProps } from './field'
+export { FloatingNotice, type FloatingNoticeProps } from './floating-notice'
 export { InfoTip, type InfoTipProps } from './info-tip'
 export { Input, type InputProps } from './input'
 export { Kbd, type KbdProps } from './kbd'
